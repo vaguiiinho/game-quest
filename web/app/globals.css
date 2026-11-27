@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-display: Cinzel, 'Trajan Pro', Georgia, serif;
 }
 
 :root {

@@ -22,11 +22,38 @@ describe('shared test doubles', () => {
   it('RecordingRealtimeNotifier records events in order', async () => {
     const n = new RecordingRealtimeNotifier();
     await n.leaderboardUpdated({ seasonId: 's', clans: [], members: [] });
-    await n.xpAwarded({ seasonId: 's', type: 'SUBMISSION_APPROVED', amount: 1, memberId: null, userId: null, clanId: 'c', referenceId: 'r' });
-    await n.rankPromoted({ seasonId: 's', userId: 'u', from: 'NOVICE', to: 'EXPLORER', historicalXp: 1000 });
-    await n.cardIssued({ seasonId: 's', cardId: 'k', memberId: 'm', userId: 'u', type: 'YELLOW', suspendedUntil: null, reason: 'r' });
+    await n.xpAwarded({
+      seasonId: 's',
+      type: 'SUBMISSION_APPROVED',
+      amount: 1,
+      memberId: null,
+      userId: null,
+      clanId: 'c',
+      referenceId: 'r',
+    });
+    await n.rankPromoted({
+      seasonId: 's',
+      userId: 'u',
+      from: 'NOVICE',
+      to: 'EXPLORER',
+      historicalXp: 1000,
+    });
+    await n.cardIssued({
+      seasonId: 's',
+      cardId: 'k',
+      memberId: 'm',
+      userId: 'u',
+      type: 'YELLOW',
+      suspendedUntil: null,
+      reason: 'r',
+    });
     await n.cardExpired({ seasonId: 's', cardId: 'k', memberId: 'm', userId: 'u' });
-    await n.leaderChanged({ seasonId: 's', clanId: 'c', userId: null, weekStart: '2026-01-05T03:00:00.000Z' });
+    await n.leaderChanged({
+      seasonId: 's',
+      clanId: 'c',
+      userId: null,
+      weekStart: '2026-01-05T03:00:00.000Z',
+    });
     expect(n.names()).toEqual([
       'leaderboardUpdated',
       'xpAwarded',

@@ -16,11 +16,7 @@ export abstract class DomainError extends Error {
 }
 
 export type DomainErrorCategory =
-  | 'VALIDATION'
-  | 'NOT_FOUND'
-  | 'FORBIDDEN'
-  | 'CONFLICT'
-  | 'UNAUTHORIZED';
+  'VALIDATION' | 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT' | 'UNAUTHORIZED';
 
 /** Regra de VO/entrada invalida -> 422. Default code `VALIDATION_ERROR`. */
 export class ValidationError extends DomainError {

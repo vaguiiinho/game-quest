@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
+import { IdentityModule } from './modules/identity/identity.module';
+import { QuestsModule } from './modules/quests/quests.module';
+import { SeasonsModule } from './modules/seasons/seasons.module';
 import { SharedModule } from './shared/shared.module';
 
-// Modulos de negocio (identity, seasons, quests, arbitration, progression, avatars, realtime)
-// entram aqui conforme as fases da spec docs/specs/v1-gincana-rpg.md.
+// Parte B: arbitration, progression, avatars, realtime.
 @Module({
-  imports: [SharedModule],
+  imports: [SharedModule, IdentityModule, SeasonsModule, QuestsModule],
 })
 export class AppModule {}

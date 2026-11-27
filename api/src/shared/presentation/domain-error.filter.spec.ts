@@ -34,7 +34,10 @@ describe('DomainErrorFilter', () => {
 
   it('includes details when present', () => {
     const { host, res } = hostWithResponse();
-    new DomainErrorFilter().catch(new ValidationError('cap', 'BONUS_EXCEEDS_CAP', { cap: 50 }), host);
+    new DomainErrorFilter().catch(
+      new ValidationError('cap', 'BONUS_EXCEEDS_CAP', { cap: 50 }),
+      host,
+    );
     expect(res.json).toHaveBeenCalledWith({
       code: 'BONUS_EXCEEDS_CAP',
       message: 'cap',

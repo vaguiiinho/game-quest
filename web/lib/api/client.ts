@@ -1,0 +1,84 @@
+import 'server-only';
+import { redirect } from 'next/navigation';
+import { messageForCode } from '@/lib/errors/messages';
+import { getToken } from '@/lib/session';
+
+export const API_BASE_URL = process.env.API_URL ?? 'http://localhost:3001/api';
+
+export type ApiFailure = { ok: false; status: number; code: string; message: string };
+export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(messageForCode(code));
+    this.name = 'ApiError';
+  }
+}
+
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Record<string, string | number | undefined | null>;
+  auth?: boolean;
+};
+
+function buildUrl(path: string, query?: RequestOptions['query']): string {
+  const url = new URL(API_BASE_URL.replace(/\/$/, '') + path);
+  for (const [k, v] of Object.entries(query ?? {})) {
+    if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+  }
+  return url.toString();
+}
+
+/** Chamada à API com Bearer do cookie httpOnly. Nunca lança: devolve ApiResult. */
+export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (opts.auth !== false) {
+    const token = await getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  try {
+    const res = await fetch(buildUrl(path, opts.query), {
+      method: opts.method ?? 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+    });
+    const text = await res.text();
+    let json: unknown = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = null;
+      }
+    }
+    if (res.ok) return { ok: true, data: json as T };
+    const err = (json ?? {}) as { code?: string; message?: string | string[] };
+    const code = err.code ?? (res.status === 401 ? 'UNAUTHORIZED' : res.status === 422 ? 'VALIDATION_ERROR' : 'UNKNOWN_ERROR');
+    return { ok: false, status: res.status, code, message: messageForCode(code) };
+  } catch {
+    return { ok: false, status: 0, code: 'NETWORK_ERROR', message: messageForCode('NETWORK_ERROR') };
+  }
+}
+
+/** Leitura para Server Components: lança ApiError (vai para error.tsx); 401 redireciona ao login. */
+export async function apiGet<T>(path: string, query?: RequestOptions['query']): Promise<T> {
+  const res = await apiRequest<T>(path, { query });
+  if (res.ok) return res.data;
+  if (res.status === 401) redirect('/login');
+  throw new ApiError(res.status, res.code);
+}
+
+/** Como apiGet, mas devolve null para 403/404 (página decide o estado). */
+export async function apiGetOrNull<T>(path: string, query?: RequestOptions['query']): Promise<{ data: T | null; code: string | null }> {
+  const res = await apiRequest<T>(path, { query });
+  if (res.ok) return { data: res.data, code: null };
+  if (res.status === 401) redirect('/login');
+  if (res.status === 403 || res.status === 404 || res.status === 409 || res.status === 422) return { data: null, code: res.code };
+  throw new ApiError(res.status, res.code);
+}

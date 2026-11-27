@@ -11,9 +11,19 @@ describe('DomainError hierarchy', () => {
   it.each([
     [new ValidationError('invalid'), 'VALIDATION', 'VALIDATION_ERROR', 'ValidationError'],
     [new NotFoundError('SEASON_NOT_FOUND', 'x'), 'NOT_FOUND', 'SEASON_NOT_FOUND', 'NotFoundError'],
-    [new ForbiddenError('NOT_WEEKLY_LEADER', 'x'), 'FORBIDDEN', 'NOT_WEEKLY_LEADER', 'ForbiddenError'],
+    [
+      new ForbiddenError('NOT_WEEKLY_LEADER', 'x'),
+      'FORBIDDEN',
+      'NOT_WEEKLY_LEADER',
+      'ForbiddenError',
+    ],
     [new ConflictError('ALREADY_SUBMITTED', 'x'), 'CONFLICT', 'ALREADY_SUBMITTED', 'ConflictError'],
-    [new UnauthorizedError('INVALID_CREDENTIALS', 'x'), 'UNAUTHORIZED', 'INVALID_CREDENTIALS', 'UnauthorizedError'],
+    [
+      new UnauthorizedError('INVALID_CREDENTIALS', 'x'),
+      'UNAUTHORIZED',
+      'INVALID_CREDENTIALS',
+      'UnauthorizedError',
+    ],
   ])('%s exposes category, code and name', (error, category, code, name) => {
     expect(error).toBeInstanceOf(DomainError);
     expect(error).toBeInstanceOf(Error);

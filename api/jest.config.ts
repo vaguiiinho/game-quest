@@ -14,16 +14,18 @@ const config: Config = {
     '!src/**/*.spec.ts',
     '!src/generated/**',
     '!src/main.ts',
+    '!src/seed.ts',
     '!src/**/*.module.ts',
     '!src/**/*.port.ts',
+    '!src/**/application/ports/**',
     '!src/**/index.ts',
   ],
   coverageDirectory: './coverage',
   coverageThreshold: {
     global: {},
     './src/**/domain/**/*.ts': { lines: 90 },
-    // CA14: reativar quando existir o 1o use case (Jest falha se o glob nao tiver arquivos):
-    // './src/**/application/**/*.ts': { lines: 90 },
+    // CA14: 90% de linhas por arquivo tambem em application/ (ativo desde os primeiros use cases).
+    './src/**/application/**/*.ts': { lines: 90 },
   },
   testEnvironment: 'node',
 };

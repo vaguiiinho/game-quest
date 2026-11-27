@@ -1,0 +1,45 @@
+import type { Clock } from '../../../../shared/application/ports/clock.port';
+import { ForbiddenError } from '../../../../shared/domain/errors/domain-error';
+import { parseIsoDate } from '../../../../shared/domain/parse-iso-date';
+import { DateRange } from '../../../../shared/domain/value-objects/date-range.vo';
+import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
+import { SeasonName } from '../../domain/season-name.vo';
+import { SeasonRules, type SeasonRulesInput } from '../../domain/season-rules.vo';
+import { Season } from '../../domain/season.entity';
+import type { SeasonRepository } from '../ports/season.repository';
+import type { UserDirectory } from '../ports/user-directory.port';
+
+export type CreateSeasonInput = SeasonRulesInput & {
+  actorId: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+};
+export type CreateSeasonOutput = { seasonId: string; status: string };
+
+export class CreateSeasonUseCase {
+  constructor(
+    private readonly seasons: SeasonRepository,
+    private readonly users: UserDirectory,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(input: CreateSeasonInput): Promise<CreateSeasonOutput> {
+    const actor = await this.users.findById(input.actorId);
+    if (actor?.role !== 'ORGANIZER') {
+      throw new ForbiddenError('FORBIDDEN_ROLE', 'Only organizers can create seasons');
+    }
+    const season = Season.create({
+      organizerId: UniqueEntityId.restore(input.actorId),
+      name: SeasonName.create(input.name),
+      period: DateRange.create(
+        parseIsoDate(input.startsAt, 'startsAt'),
+        parseIsoDate(input.endsAt, 'endsAt'),
+      ),
+      rules: SeasonRules.create(input),
+      now: this.clock.now(),
+    });
+    await this.seasons.save(season);
+    return { seasonId: season.id.value, status: season.status };
+  }
+}

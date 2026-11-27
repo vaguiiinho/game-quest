@@ -52,6 +52,23 @@ export default tseslint.config(
     files: ['src/**/*.spec.ts', 'test/**/*.ts'],
     rules: {
       '@typescript-eslint/unbound-method': 'off',
+      // asymmetric matchers (expect.objectContaining) retornam any
+      '@typescript-eslint/no-unsafe-argument': 'off',
+    },
+  },
+  {
+    // specs de use cases usam repositorios em memoria da infraestrutura
+    files: ['src/**/*.spec.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // supertest tipa `res.body` como any
+    files: ['test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
     },
   },
 );
