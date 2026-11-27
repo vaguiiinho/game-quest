@@ -1,0 +1,26 @@
+{
+  "name": "game-quest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gincana Educacional RPG - monorepo (api + web)",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test:cov": "npm run test:cov --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "format": "prettier --write \"api/{src,test,prisma}/**/*.ts\" \"web/{app,features,lib,components}/**/*.{ts,tsx}\""
+  },
+  "devDependencies": {},
+  "allowScripts": {
+    "@prisma/engines": true,
+    "prisma": true
+  }
+}

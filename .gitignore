@@ -1,7 +1,12 @@
 node_modules/
 dist/
 .next/
+out/
 coverage/
 .env
+.env.local
 *.log
+*.tsbuildinfo
+next-env.d.ts
+api/src/generated/
 .serena/project.local.yml

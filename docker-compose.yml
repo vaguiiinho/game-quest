@@ -1,0 +1,118 @@
+name: game-quest
+
+x-api-env: &api-env
+  NODE_ENV: production
+  API_PORT: 3001
+  DATABASE_URL: postgresql://${POSTGRES_USER:-gamequest}:${POSTGRES_PASSWORD:-gamequest}@postgres:5432/${POSTGRES_DB:-gamequest}
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-gamequest}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-gamequest}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-gamequest-secret}
+  S3_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+  S3_FORCE_PATH_STYLE: "true"
+
+services:
+  nginx:
+    image: nginx:1.31-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:3001/api
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-gq_token}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gamequest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gamequest}
+      POSTGRES_DB: ${POSTGRES_DB:-gamequest}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # As imagens oficiais minio/minio e minio/mc deixaram de ser publicadas; usamos as builds
+  # Chainguard (distroless, sem shell). Ver docs/adr/0005-stack-e-tooling.md.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-gamequest}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-gamequest-secret}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ORIGIN:-http://localhost,http://localhost:3000}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+
+  # Cria o bucket privado (idempotente). Reinicia ate o MinIO aceitar conexoes.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    command: ["mb", "--ignore-existing", "local/${S3_BUCKET:-gamequest}"]
+    environment:
+      MC_HOST_local: http://${S3_ACCESS_KEY:-gamequest}:${S3_SECRET_KEY:-gamequest-secret}@minio:9000
+    depends_on:
+      - minio
+    restart: on-failure
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:

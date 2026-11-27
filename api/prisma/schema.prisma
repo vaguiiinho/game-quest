@@ -1,0 +1,413 @@
+// Schema V1 - Gincana Educacional RPG (spec: docs/specs/v1-gincana-rpg.md)
+// Convencoes:
+// - IDs sao UUID v4 gerados pelo dominio (UniqueEntityId); o banco nao gera IDs.
+// - Contadores de XP: piso zero garantido por UPDATE GREATEST(...) + CHECK (migration).
+// - Unicidade condicional (ex.: "1 submissao ativa") via colunas-chave nulaveis com @unique
+//   (Postgres permite multiplos NULL). Ver docs/adr/0004-ledger-por-bucket-e-unicidade-condicional.md.
+// - Ledger (XpLedgerEntry) e append-only: nenhum codigo faz update/delete.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  ORGANIZER
+  PARTICIPANT
+}
+
+/// Papel resolvido no contexto de uma temporada (SeasonScopeGuard / GET /seasons/:id).
+/// Nao persistido por linha; mantido aqui para tipagem compartilhada.
+enum SeasonRole {
+  ORGANIZER
+  PARTICIPANT
+}
+
+enum SeasonStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum QuestScope {
+  INDIVIDUAL_GLOBAL
+  CLAN_COLLECTIVE
+}
+
+enum QuestStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  VOIDED_BY_CARD
+}
+
+enum CardType {
+  YELLOW
+  RED
+}
+
+enum CardStatus {
+  ACTIVE
+  CONSUMED
+  EXPIRED
+}
+
+enum XpEntryType {
+  SUBMISSION_APPROVED
+  SUBMISSION_EXCELLENCE_BONUS
+  CLAN_FULL_ENGAGEMENT_BONUS
+  CARD_VOID
+  RECOGNITION_TOKEN
+  MANUAL_ADJUSTMENT
+}
+
+enum XpBucket {
+  SEASON
+  WEEKLY
+  CLAN
+  HISTORICAL
+}
+
+enum LedgerReferenceType {
+  SUBMISSION
+  QUEST
+  WEEKLY_LEADER_LOG
+  MANUAL_ADJUSTMENT
+}
+
+enum PlayerRank {
+  NOVICE
+  EXPLORER
+  STRATEGIST
+  CHAMPION
+  LEGEND
+}
+
+enum LeaderSource {
+  AUTO
+  MANUAL
+}
+
+// ---------------------------------------------------------------------------
+// identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @db.Uuid
+  name         String     @db.VarChar(80)
+  email        String     @unique @db.VarChar(254)
+  passwordHash String     @map("password_hash")
+  role         UserRole
+  historicalXp Int        @default(0) @map("historical_xp")
+  rank         PlayerRank @default(NOVICE)
+  avatarConfig Json       @map("avatar_config")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organizedSeasons  Season[]          @relation("SeasonOrganizer")
+  memberships       SeasonMember[]
+  submissionsSent   Submission[]      @relation("SubmissionAuthor")
+  submissionsJudged Submission[]      @relation("SubmissionEvaluator")
+  cardsIssued       Card[]            @relation("CardIssuer")
+  ledgerEntries     XpLedgerEntry[]   @relation("LedgerUser")
+  ledgerActions     XpLedgerEntry[]   @relation("LedgerActor")
+  leaderLogs        WeeklyLeaderLog[] @relation("LeaderUser")
+  leaderAssignments WeeklyLeaderLog[] @relation("LeaderAssigner")
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// seasons
+// ---------------------------------------------------------------------------
+
+model Season {
+  id                 String       @id @db.Uuid
+  organizerId        String       @map("organizer_id") @db.Uuid
+  name               String       @db.VarChar(80)
+  startsAt           DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime     @map("ends_at") @db.Timestamptz(3)
+  status             SeasonStatus @default(DRAFT)
+  latePenaltyPercent Int          @default(20) @map("late_penalty_percent")
+  maxBonusPercent    Int          @default(50) @map("max_bonus_percent")
+  maxBonusXp         Int?         @map("max_bonus_xp")
+  clanFullBonusXp    Int          @default(100) @map("clan_full_bonus_xp")
+  recognitionTokenXp Int          @default(25) @map("recognition_token_xp")
+  timezone           String       @default("America/Sao_Paulo") @db.VarChar(64)
+  activatedAt        DateTime?    @map("activated_at") @db.Timestamptz(3)
+  closedAt           DateTime?    @map("closed_at") @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organizer     User              @relation("SeasonOrganizer", fields: [organizerId], references: [id])
+  clans         Clan[]
+  members       SeasonMember[]
+  quests        Quest[]
+  submissions   Submission[]
+  cards         Card[]
+  ledgerEntries XpLedgerEntry[]
+  leaderLogs    WeeklyLeaderLog[]
+  result        SeasonResult?
+
+  @@index([organizerId])
+  @@index([status])
+  @@map("seasons")
+}
+
+model Clan {
+  id        String   @id @db.Uuid
+  seasonId  String   @map("season_id") @db.Uuid
+  name      String   @db.VarChar(40)
+  colorHex  String   @map("color_hex") @db.Char(7)
+  crestKey  String?  @map("crest_key")
+  totalXp   Int      @default(0) @map("total_xp")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  season        Season            @relation(fields: [seasonId], references: [id])
+  members       SeasonMember[]
+  submissions   Submission[]
+  ledgerEntries XpLedgerEntry[]
+  leaderLogs    WeeklyLeaderLog[]
+  questBonuses  ClanQuestBonus[]
+
+  @@unique([seasonId, name])
+  /// Alvo de FK composta: garante que membro e cla pertencem a mesma temporada.
+  @@unique([id, seasonId])
+  @@map("clans")
+}
+
+model SeasonMember {
+  id                String    @id @db.Uuid
+  seasonId          String    @map("season_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  clanId            String    @map("clan_id") @db.Uuid
+  seasonXp          Int       @default(0) @map("season_xp")
+  weeklyXp          Int       @default(0) @map("weekly_xp")
+  isWeeklyLeader    Boolean   @default(false) @map("is_weekly_leader")
+  yellowCardPending Boolean   @default(false) @map("yellow_card_pending")
+  redCardUntil      DateTime? @map("red_card_until") @db.Timestamptz(3)
+  joinedAt          DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  season        Season            @relation(fields: [seasonId], references: [id])
+  user          User              @relation(fields: [userId], references: [id])
+  clan          Clan              @relation(fields: [clanId, seasonId], references: [id, seasonId])
+  submissions   Submission[]
+  cards         Card[]
+  ledgerEntries XpLedgerEntry[]
+  leaderLogs    WeeklyLeaderLog[]
+
+  /// R3: 1 cla por participante por temporada.
+  @@unique([seasonId, userId])
+  @@index([clanId])
+  @@map("season_members")
+}
+
+model SeasonResult {
+  seasonId   String   @id @map("season_id") @db.Uuid
+  podium     Json
+  highlights Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  season Season @relation(fields: [seasonId], references: [id])
+
+  @@map("season_results")
+}
+
+// ---------------------------------------------------------------------------
+// quests
+// ---------------------------------------------------------------------------
+
+model Quest {
+  id               String      @id @db.Uuid
+  seasonId         String      @map("season_id") @db.Uuid
+  scope            QuestScope
+  title            String      @db.VarChar(120)
+  description      String      @db.VarChar(5000)
+  baseXp           Int         @map("base_xp")
+  deadline         DateTime    @db.Timestamptz(3)
+  allowLate        Boolean     @default(false) @map("allow_late")
+  requiresEvidence Boolean     @default(false) @map("requires_evidence")
+  maxBonusPercent  Int?        @map("max_bonus_percent")
+  maxBonusXp       Int?        @map("max_bonus_xp")
+  status           QuestStatus @default(DRAFT)
+  publishedAt      DateTime?   @map("published_at") @db.Timestamptz(3)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  season      Season           @relation(fields: [seasonId], references: [id])
+  submissions Submission[]
+  clanBonuses ClanQuestBonus[]
+
+  @@index([seasonId, status, deadline])
+  @@map("quests")
+}
+
+model Submission {
+  id                 String           @id @db.Uuid
+  questId            String           @map("quest_id") @db.Uuid
+  seasonId           String           @map("season_id") @db.Uuid
+  scope              QuestScope
+  /// Preenchido quando scope = INDIVIDUAL_GLOBAL.
+  memberId           String?          @map("member_id") @db.Uuid
+  /// Sempre preenchido (clan do autor ou clan da missao coletiva) para facilitar R12/leaderboard.
+  clanId             String           @map("clan_id") @db.Uuid
+  submittedByUserId  String           @map("submitted_by_user_id") @db.Uuid
+  text               String?          @db.VarChar(5000)
+  evidenceKeys       String[]         @map("evidence_keys")
+  isLate             Boolean          @default(false) @map("is_late")
+  status             SubmissionStatus @default(PENDING)
+  baseXpAwarded      Int              @default(0) @map("base_xp_awarded")
+  bonusXpAwarded     Int              @default(0) @map("bonus_xp_awarded")
+  bonusJustification String?          @map("bonus_justification") @db.VarChar(1000)
+  feedback           String?          @db.VarChar(2000)
+  evaluatedById      String?          @map("evaluated_by_id") @db.Uuid
+  evaluatedAt        DateTime?        @map("evaluated_at") @db.Timestamptz(3)
+  submittedAt        DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  /// R14: "quest:{questId}:member:{memberId}" ou "quest:{questId}:clan:{clanId}" enquanto
+  /// status in (PENDING, APPROVED, VOIDED_BY_CARD); NULL quando REJECTED.
+  activeKey          String?          @unique @map("active_key")
+
+  quest        Quest         @relation(fields: [questId], references: [id])
+  season       Season        @relation(fields: [seasonId], references: [id])
+  member       SeasonMember? @relation(fields: [memberId], references: [id])
+  clan         Clan          @relation(fields: [clanId], references: [id])
+  submittedBy  User          @relation("SubmissionAuthor", fields: [submittedByUserId], references: [id])
+  evaluatedBy  User?         @relation("SubmissionEvaluator", fields: [evaluatedById], references: [id])
+  consumedCard Card?         @relation("CardConsumedBy")
+
+  @@index([seasonId, status, submittedAt])
+  @@index([questId, memberId])
+  @@index([questId, clanId])
+  @@map("submissions")
+}
+
+// ---------------------------------------------------------------------------
+// arbitration
+// ---------------------------------------------------------------------------
+
+model Card {
+  id                     String     @id @db.Uuid
+  seasonId               String     @map("season_id") @db.Uuid
+  memberId               String     @map("member_id") @db.Uuid
+  type                   CardType
+  reason                 String     @db.VarChar(500)
+  /// Obrigatorio para RED; NULL para YELLOW.
+  suspendedUntil         DateTime?  @map("suspended_until") @db.Timestamptz(3)
+  status                 CardStatus @default(ACTIVE)
+  issuedById             String     @map("issued_by_id") @db.Uuid
+  issuedAt               DateTime   @default(now()) @map("issued_at") @db.Timestamptz(3)
+  consumedAt             DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  consumedBySubmissionId String?    @unique @map("consumed_by_submission_id") @db.Uuid
+  expiredAt              DateTime?  @map("expired_at") @db.Timestamptz(3)
+
+  season               Season       @relation(fields: [seasonId], references: [id])
+  member               SeasonMember @relation(fields: [memberId], references: [id])
+  issuedBy             User         @relation("CardIssuer", fields: [issuedById], references: [id])
+  consumedBySubmission Submission?  @relation("CardConsumedBy", fields: [consumedBySubmissionId], references: [id])
+
+  @@index([memberId, type, status])
+  @@index([seasonId, issuedAt])
+  @@map("cards")
+}
+
+// ---------------------------------------------------------------------------
+// progression
+// ---------------------------------------------------------------------------
+
+/// Append-only. `amount` = valor nominal solicitado (pode ser 0 em CARD_VOID);
+/// `applied*` = efeito real por contador apos clamp (R7). CA7: soma(applied*) == contador.
+model XpLedgerEntry {
+  id                String              @id @db.Uuid
+  seasonId          String              @map("season_id") @db.Uuid
+  type              XpEntryType
+  amount            Int
+  buckets           XpBucket[]
+  appliedSeason     Int                 @default(0) @map("applied_season")
+  appliedWeekly     Int                 @default(0) @map("applied_weekly")
+  appliedClan       Int                 @default(0) @map("applied_clan")
+  appliedHistorical Int                 @default(0) @map("applied_historical")
+  userId            String?             @map("user_id") @db.Uuid
+  memberId          String?             @map("member_id") @db.Uuid
+  clanId            String?             @map("clan_id") @db.Uuid
+  actorId           String              @map("actor_id") @db.Uuid
+  reason            String              @db.VarChar(1000)
+  referenceType     LedgerReferenceType @map("reference_type")
+  referenceId       String              @map("reference_id") @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  season         Season           @relation(fields: [seasonId], references: [id])
+  user           User?            @relation("LedgerUser", fields: [userId], references: [id])
+  member         SeasonMember?    @relation(fields: [memberId], references: [id])
+  clan           Clan?            @relation(fields: [clanId], references: [id])
+  actor          User             @relation("LedgerActor", fields: [actorId], references: [id])
+  clanQuestBonus ClanQuestBonus?
+  tokenForLog    WeeklyLeaderLog? @relation("LeaderTokenEntry")
+
+  @@index([seasonId, createdAt])
+  @@index([memberId, createdAt])
+  @@index([clanId, createdAt])
+  @@index([userId])
+  @@index([referenceType, referenceId])
+  @@map("xp_ledger_entries")
+}
+
+model WeeklyLeaderLog {
+  id                 String       @id @db.Uuid
+  seasonId           String       @map("season_id") @db.Uuid
+  clanId             String       @map("clan_id") @db.Uuid
+  /// NULL quando o clan fica sem lider elegivel.
+  memberId           String?      @map("member_id") @db.Uuid
+  userId             String?      @map("user_id") @db.Uuid
+  /// Segunda 00:00 no timezone da temporada, armazenado em UTC.
+  weekStart          DateTime     @map("week_start") @db.Timestamptz(3)
+  weeklyXpAtElection Int          @default(0) @map("weekly_xp_at_election")
+  source             LeaderSource
+  /// AUTO: "{seasonId}:{clanId}:{weekStartISO}" (idempotencia do rollover); MANUAL: NULL.
+  rolloverKey        String?      @unique @map("rollover_key")
+  assignedById       String?      @map("assigned_by_id") @db.Uuid
+  tokenUsedAt        DateTime?    @map("token_used_at") @db.Timestamptz(3)
+  tokenLedgerEntryId String?      @unique @map("token_ledger_entry_id") @db.Uuid
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  season     Season         @relation(fields: [seasonId], references: [id])
+  clan       Clan           @relation(fields: [clanId], references: [id])
+  member     SeasonMember?  @relation(fields: [memberId], references: [id])
+  user       User?          @relation("LeaderUser", fields: [userId], references: [id])
+  assignedBy User?          @relation("LeaderAssigner", fields: [assignedById], references: [id])
+  tokenEntry XpLedgerEntry? @relation("LeaderTokenEntry", fields: [tokenLedgerEntryId], references: [id])
+
+  @@index([clanId, createdAt])
+  @@index([seasonId, weekStart])
+  @@map("weekly_leader_logs")
+}
+
+model ClanQuestBonus {
+  id            String   @id @db.Uuid
+  questId       String   @map("quest_id") @db.Uuid
+  clanId        String   @map("clan_id") @db.Uuid
+  ledgerEntryId String   @unique @map("ledger_entry_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  quest       Quest         @relation(fields: [questId], references: [id])
+  clan        Clan          @relation(fields: [clanId], references: [id])
+  ledgerEntry XpLedgerEntry @relation(fields: [ledgerEntryId], references: [id])
+
+  /// R12: idempotencia do bonus de engajamento.
+  @@unique([questId, clanId])
+  @@map("clan_quest_bonuses")
+}
