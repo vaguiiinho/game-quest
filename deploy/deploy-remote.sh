@@ -111,7 +111,15 @@ publish() {
 
 restore() {
   local dst="${target_dir[$1]}/$NGINX_FILE"
-  if [[ -n "${backup[$1]:-}" ]]; then cp "${backup[$1]}" "$dst"; else rm -f "$dst"; fi
+  if [[ -n "${backup[$1]:-}" ]]; then
+    cp "${backup[$1]}" "$dst"
+  else
+    rm -f "$dst"
+    # O envsubst da imagem oficial nao apaga a saida de um template removido: remove o
+    # conf gerado do game-quest para nao deixar config invalida para o proximo restart.
+    [[ -n "$NGINX_CONTAINER" ]] && docker exec "$NGINX_CONTAINER" sh -c \
+      'rm -f "${NGINX_ENVSUBST_OUTPUT_DIR:-/etc/nginx/conf.d}/'"${NGINX_FILE%.template}"'"' || true
+  fi
   echo "Nginx: restaurado $dst" >&2
 }
 
@@ -122,8 +130,15 @@ if [[ -z "$NGINX_CONTAINER" ]]; then
     | awk '$2 ~ /nginx/ {print $1; exit}')"
 fi
 
+# Sem certificado o bloco 443 reprova o nginx -t: nao publica o template HTTPS ate ele existir.
+publish_dirs=(templates templates-ssl)
+if [[ -n "$NGINX_CONTAINER" ]] && ! docker exec "$NGINX_CONTAINER" test -f "/etc/letsencrypt/live/$HOST/fullchain.pem"; then
+  publish_dirs=(templates)
+  echo "AVISO: certificado /etc/letsencrypt/live/$HOST/ ausente no $NGINX_CONTAINER; template HTTPS nao publicado." >&2
+fi
+
 changed=()
-for d in templates templates-ssl; do
+for d in "${publish_dirs[@]}"; do
   if publish "$d"; then changed+=("$d"); fi
 done
 
