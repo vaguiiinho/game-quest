@@ -156,11 +156,12 @@ jobs:
             StrictHostKeyChecking yes
           EOF
 
-      - name: Enviar compose, nginx e script de deploy
+      - name: Enviar compose, template nginx, .example.env e script de deploy
         run: |
           ssh vps "mkdir -p '${VPS_PATH}/nginx'"
           scp deploy/docker-compose.prod.yml "vps:${VPS_PATH}/docker-compose.yml"
-          scp deploy/nginx/nginx.conf "vps:${VPS_PATH}/nginx/nginx.conf"
+          scp deploy/nginx/gamequest.conf.template "vps:${VPS_PATH}/nginx/gamequest.conf.template"
+          scp deploy/.example.env "vps:${VPS_PATH}/.example.env"
           scp deploy/deploy-remote.sh "vps:${VPS_PATH}/deploy-remote.sh"
 
       - name: Login no Docker Hub na VPS

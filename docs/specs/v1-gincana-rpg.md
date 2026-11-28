@@ -13,7 +13,7 @@ Plataforma web de gincana por temporadas: organizador cria temporada, clãs e mi
 ```
 /package.json                 # workspaces ["api","web"]; scripts test|typecheck|lint|test:cov -> npm run <x> --workspaces --if-present
 /docker-compose.yml           # nginx, web, api, postgres, redis (--appendonly yes, volume), minio (+ bucket init)
-/deploy/nginx/nginx.conf           # / -> web:3000 ; /api -> api:3001 ; /socket.io -> api:3001 (Upgrade/Connection headers)
+/deploy/nginx/gamequest.conf.template # server block do Nginx compartilhado: / -> web ; /api, /socket.io -> api ; /<bucket>/ -> minio
 /api                          # NestJS + Prisma
   prisma.config.ts, prisma/schema.prisma, prisma/migrations/ (init já gerada, com CHECKs/trigger), prisma/seed.ts
   src/generated/prisma/        # client Prisma 7 gerado (gitignored) — importar só em infrastructure/

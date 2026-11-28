@@ -1,0 +1,53 @@
+# Server block do game-quest para o Nginx compartilhado da VPS (rede projects-deploy-proxy).
+# O deploy-remote.sh substitui ${GAME_QUEST_HOST} e ${GAME_QUEST_S3_BUCKET} com valores do .env
+# e copia o resultado para $NGINX_TEMPLATE_DIR. Variaveis do Nginx ($host etc.) ficam intactas.
+server {
+  listen 80;
+  server_name ${GAME_QUEST_HOST};
+  client_max_body_size 2m;
+
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+  }
+
+  # REST: mantem o prefixo /api (Nest usa setGlobalPrefix('api')) -> sem barra no proxy_pass.
+  location /api/ {
+    proxy_pass http://game-quest-api:3001;
+    include /etc/nginx/includes/proxy.conf;
+  }
+
+  # Socket.IO (polling + upgrade para WebSocket). Cookie de sessao chega por ser mesma origem.
+  location /socket.io/ {
+    proxy_pass http://game-quest-api:3001;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+  }
+
+  # Evidencias/avatares no MinIO via presigned URL (path-style: /<bucket>/<chave>).
+  # Host original e obrigatorio: faz parte da assinatura SigV4.
+  location ^~ /${GAME_QUEST_S3_BUCKET}/ {
+    proxy_pass http://game-quest-minio:9000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 12m; # evidencia: max 10 MB
+    proxy_request_buffering off;
+    proxy_buffering off;
+  }
+
+  location / {
+    proxy_pass http://game-quest-web:3000;
+    include /etc/nginx/includes/proxy.conf;
+  }
+}
