@@ -6,5 +6,5 @@ export const btnPrimary = `${btn} bg-amber-400 text-slate-950 hover:bg-amber-300
 export const btnRpg = `${btn} border-2 border-amber-400 text-amber-400 hover:bg-amber-400/10`;
 export const btnGhost = `${btn} border-2 border-slate-600 text-slate-200 hover:bg-slate-800`;
 export const btnDanger = `${btn} border-2 border-rose-500 text-rose-400 hover:bg-rose-500/10`;
-export const panelCls = 'rounded-md border-2 border-slate-600 bg-slate-900 p-4';
+export const panelCls = 'panel-rpg ornament-corners p-4';
 export const linkCls = 'text-indigo-400 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';

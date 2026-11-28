@@ -32,7 +32,7 @@ export function ArbitrationQueue({ items, selectedId, clanColors, hrefFor }: Pro
             <Link
               href={hrefFor(i.submissionId)}
               aria-current={i.submissionId === selectedId ? 'true' : undefined}
-              className={`block rounded-md border-2 p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-400 ${i.submissionId === selectedId ? 'border-gold-400 bg-slate-800' : 'border-slate-600 bg-slate-900'}`}
+              className={`block rounded-md border-2 p-3 text-sm transition duration-[var(--duration-fast)] ease-game hover:border-gold-500/70 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-400 ${i.submissionId === selectedId ? 'border-gold-400 bg-slate-800 glow-gold' : 'border-slate-600 bg-slate-900'}`}
             >
               <span className="font-semibold">{i.questTitle}</span>
               <span className="mt-1 flex flex-wrap items-center gap-2 text-slate-300">

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { ArbitrationQueue } from '@/features/arbitration/ArbitrationQueue';
 import { ReviewPanel } from '@/features/arbitration/ReviewPanel';
 import { OrganizerSeasonHeader } from '@/components/hud/OrganizerNav';
+import { FilterChips } from '@/components/ui-rpg/FilterChips';
+import { GamePanel } from '@/components/ui-rpg/GamePanel';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { bonusCap, lateBaseXp } from '@/lib/format';
 import { messageForCode } from '@/lib/errors/messages';
@@ -65,16 +67,22 @@ export default async function ArbitrationPage({ params, searchParams }: { params
     <>
       <OrganizerSeasonHeader id={id} name={season.name} status={season.status} current="arbitration" />
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
-        <section aria-label="Fila de avaliações" className={selectedId ? 'hidden lg:block' : ''}>
+        <GamePanel aria-label="Fila de avaliações" className={selectedId ? 'hidden lg:block' : ''}>
           <h2 className="panel-rpg-title mb-3 flex items-center gap-2 text-lg font-bold text-gold-300">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M14 4l6 6-3 3-6-6zM11 7l-7 7 3 3 7-7M3 21h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Painel de arbitragem
           </h2>
-          <nav aria-label="Filtro" className="mb-3 flex gap-3 text-sm">
-            <Link href={base} className="text-indigo-400 hover:underline">Todas</Link>
-            <Link href={`${base}?scope=INDIVIDUAL_GLOBAL`} className="text-indigo-400 hover:underline">Individual</Link>
-            <Link href={`${base}?scope=CLAN_COLLECTIVE`} className="text-indigo-400 hover:underline">Clã</Link>
-          </nav>
+          <div className="mb-3">
+            <FilterChips
+              label="Filtro"
+              current={scope ?? 'ALL'}
+              items={[
+                { key: 'ALL', label: 'Todas', href: base },
+                { key: 'INDIVIDUAL_GLOBAL', label: 'Individual', href: `${base}?scope=INDIVIDUAL_GLOBAL` },
+                { key: 'CLAN_COLLECTIVE', label: 'Clã', href: `${base}?scope=CLAN_COLLECTIVE` },
+              ]}
+            />
+          </div>
           {pending.items.length === 0 ? (
             <StateBlock kind="empty" title="Fila limpa: nenhuma entrega pendente" />
           ) : (
@@ -86,7 +94,7 @@ export default async function ArbitrationPage({ params, searchParams }: { params
             />
           )}
           {pending.nextCursor ? <p className="mt-3"><Link href={q({ cursor: pending.nextCursor })} className="text-indigo-400 hover:underline">Carregar mais</Link></p> : null}
-        </section>
+        </GamePanel>
         <section aria-label="Painel de avaliação" className={selectedId ? '' : 'hidden lg:block'}>{panel}</section>
       </div>
     </>

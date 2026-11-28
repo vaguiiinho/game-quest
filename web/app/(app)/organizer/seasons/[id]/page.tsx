@@ -6,6 +6,8 @@ import { SeasonForm } from '@/features/organizer/SeasonForm';
 import { SeasonLifecycleButtons } from '@/features/organizer/SeasonLifecycleButtons';
 import { OrganizerSeasonHeader } from '@/components/hud/OrganizerNav';
 import { Alert } from '@/components/ui-rpg/Field';
+import { GamePanel } from '@/components/ui-rpg/GamePanel';
+import { TabStrip } from '@/components/ui-rpg/TabStrip';
 import { CardStatusChip } from '@/components/ui-rpg/CardStatusChip';
 import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { ClanLeaderWarning } from '@/components/ui-rpg/ClanLeaderWarning';
@@ -35,11 +37,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
       <OrganizerSeasonHeader id={id} name={season.name} status={season.status} current="overview" />
       {closed ? <div className="mb-4"><Alert tone="warn">Temporada encerrada: somente leitura. <Link className="underline" href={`/s/${id}/results`}>Ver resultados</Link></Alert></div> : null}
       {!closed ? <ClanLeaderWarning clans={noLeader} seasonStatus={season.status as 'DRAFT' | 'ACTIVE'} href={`/organizer/seasons/${id}?tab=clans`} /> : null}
-      <nav aria-label="Abas" className="mb-4 flex flex-wrap gap-2">
-        {TABS.map(([k, label]) => (
-          <Link key={k} href={`/organizer/seasons/${id}?tab=${k}`} aria-current={tab === k ? 'page' : undefined} className={`inline-flex min-h-10 items-center rounded-md px-3 text-sm ${tab === k ? 'bg-slate-800 text-amber-300' : 'text-slate-300 hover:bg-slate-800'}`}>{label}</Link>
-        ))}
-      </nav>
+      <TabStrip items={TABS.map(([k, label]) => ({ key: k, label, href: `/organizer/seasons/${id}?tab=${k}` }))} current={tab} label="Abas" layoutId="season-subtab" />
 
       {tab === 'config' ? <div className="max-w-3xl"><SeasonForm season={season} /></div> : null}
 
@@ -49,7 +47,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
           {season.clans.length < 2 ? <Alert tone="warn">Nenhum clã ou poucos clãs. Crie ao menos dois.</Alert> : null}
           <ul className="grid gap-3 sm:grid-cols-2">
             {season.clans.map((c) => (
-              <li key={c.clanId} className={`panel-rpg flex gap-4 p-4 ${c.leaderUserId == null ? '!border-dashed !border-amber-300' : ''}`}>
+              <GamePanel as="li" key={c.clanId} tone={c.leaderUserId == null ? 'warn' : 'default'} className="flex gap-4">
                 <ClanBanner variant="shield" size="md" name={c.name} colorHex={c.colorHex} crestUrl={c.crestUrl} />
                 <div className="min-w-0 flex-1 space-y-2">
                   <p className="text-xs text-slate-400">{c.memberCount} membros · {c.colorHex}</p>
@@ -68,7 +66,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
                   ) : null}
                   <ClanFormDialog seasonId={id} clan={c} disabled={closed} />
                 </div>
-              </li>
+              </GamePanel>
             ))}
           </ul>
         </section>
@@ -81,11 +79,11 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
           {season.clans.map((c) => {
             const list = members.filter((m) => m.clanId === c.clanId);
             return (
-              <div key={c.clanId} className="space-y-2">
+              <GamePanel key={c.clanId} as="div" className="space-y-2">
                 <h2 className="font-display text-lg"><ClanBanner name={c.name} colorHex={c.colorHex} /></h2>
                 <ul className="space-y-1">
                   {list.map((m) => (
-                    <li key={m.memberId} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-900 px-3 py-2">
+                    <li key={m.memberId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-700 bg-ink-950/60 px-3 py-2">
                       <span>
                         {m.name} {m.isWeeklyLeader ? <span className="text-amber-300">(líder)</span> : null}
                         <span className="ml-2 font-mono text-xs text-slate-400">{m.seasonXp} XP</span>
@@ -99,15 +97,14 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
                     </li>
                   ))}
                 </ul>
-              </div>
+              </GamePanel>
             );
           })}
         </section>
       ) : null}
 
       {tab === 'cycle' ? (
-        <section className="max-w-2xl space-y-4" aria-label="Ciclo">
-          <h2 className="font-display text-lg">Pré-requisitos de ativação</h2>
+        <GamePanel className="max-w-2xl space-y-4" aria-label="Ciclo" title="Pré-requisitos de ativação">
           <ul className="space-y-1 text-sm">
             <li>{clansReady ? '✔' : '✖'} Pelo menos 2 clãs ({season.clans.length})</li>
             <li>{allHaveMembers ? '✔' : '✖'} Cada clã com ao menos 1 membro</li>
@@ -135,7 +132,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
             ]}
             clanNames={Object.fromEntries(season.clans.map((c) => [c.clanId, c.name]))}
           />
-        </section>
+        </GamePanel>
       ) : null}
     </>
   );

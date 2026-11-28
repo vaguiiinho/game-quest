@@ -1,5 +1,5 @@
-import Link from 'next/link';
-import { StatusBadge } from '@/components/ui-rpg/PageHeader';
+import { SeasonRibbon } from '@/components/ui-rpg/RibbonTag';
+import { TabStrip } from '@/components/ui-rpg/TabStrip';
 import type { SeasonStatus } from '@/lib/api/types';
 
 const STEPS: { status: SeasonStatus; label: string }[] = [
@@ -16,25 +16,23 @@ export function OrganizerSeasonHeader({ id, name, status, current }: { id: strin
     { key: 'ledger', href: `/organizer/seasons/${id}/ledger`, label: 'Extrato' },
   ] as const;
   return (
-    <header className="mb-6 space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-bold text-amber-300">{name}</h1>
-        <StatusBadge status={status} />
+    <header className="mb-2 space-y-4">
+      <div className="panel-rpg ornament-corners flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-bold text-gold-300">{name}</h1>
+          <SeasonRibbon status={status} />
+        </div>
+        <ol className="flex items-center gap-2 text-xs text-slate-400" aria-label="Ciclo da temporada">
+          {STEPS.map((s, i) => (
+            <li key={s.status} aria-current={s.status === status ? 'step' : undefined} className={`flex items-center gap-2 ${s.status === status ? 'font-bold text-gold-300' : ''}`}>
+              {i > 0 ? <span aria-hidden="true" className="h-px w-4 bg-slate-600" /> : null}
+              <span aria-hidden="true" className={`size-2 rotate-45 ${s.status === status ? 'bg-gold-400 glow-gold' : 'border border-slate-500'}`} />
+              {s.label}
+            </li>
+          ))}
+        </ol>
       </div>
-      <ol className="flex gap-2 text-xs text-slate-400" aria-label="Ciclo da temporada">
-        {STEPS.map((s, i) => (
-          <li key={s.status} aria-current={s.status === status ? 'step' : undefined} className={s.status === status ? 'font-bold text-amber-300' : ''}>
-            {i > 0 ? '→ ' : ''}{s.label}
-          </li>
-        ))}
-      </ol>
-      <nav aria-label="Seções da temporada" className="flex flex-wrap gap-2">
-        {tabs.map((t) => (
-          <Link key={t.key} href={t.href} aria-current={t.key === current ? 'page' : undefined} className={`inline-flex min-h-10 items-center rounded-md border-2 px-3 text-sm ${t.key === current ? 'border-amber-400 text-amber-300' : 'border-slate-600 text-slate-300 hover:bg-slate-800'}`}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <TabStrip items={tabs} current={current} label="Seções da temporada" layoutId="organizer-section-tab" />
     </header>
   );
 }

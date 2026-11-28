@@ -24,5 +24,5 @@ export function StatusBadge({ status }: { status: string }) {
     VOIDED_BY_CARD: ['Anulada por cartão', 'border-yellow-400 text-yellow-200'],
   };
   const [label, cls] = map[status] ?? [status, 'border-slate-500 text-slate-300'];
-  return <span className={`inline-block rounded-sm border px-2 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
+  return <span className={`inline-block rounded-full border bg-black/20 px-2.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
 }

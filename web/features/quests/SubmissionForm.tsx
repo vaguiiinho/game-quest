@@ -102,7 +102,7 @@ export function SubmissionForm({ seasonId, questId, requiresEvidence }: Props) {
       </Field>
       <ul className="space-y-2" aria-live="polite">
         {items.map((i) => (
-          <li key={i.uid} className="flex items-center justify-between gap-2 rounded-md border border-slate-600 px-3 py-2 text-sm">
+          <li key={i.uid} className="flex items-center justify-between gap-2 rounded-md border border-slate-600 bg-ink-950/60 px-3 py-2 text-sm">
             <span className="truncate">
               {i.file.name} <span className="text-slate-400">({(i.file.size / 1024).toFixed(0)} KB)</span>
             </span>

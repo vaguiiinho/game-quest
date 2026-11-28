@@ -1,34 +1,51 @@
 import Link from 'next/link';
-import { PageHeader, StatusBadge } from '@/components/ui-rpg/PageHeader';
+import { PageHeader } from '@/components/ui-rpg/PageHeader';
+import { CampaignCard } from '@/components/ui-rpg/CampaignCard';
+import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { ClanLeaderChip } from '@/components/ui-rpg/ClanLeaderWarning';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
-import { btnPrimary, linkCls } from '@/components/ui-rpg/styles';
+import { btnPrimary } from '@/components/ui-rpg/styles';
+import { MotionList } from '@/features/motion/MotionList';
 import { formatDate } from '@/lib/format';
-import { listSeasons } from '@/lib/api/reads';
+import { orNull } from '@/lib/api/safe';
+import { getSeason, listSeasons } from '@/lib/api/reads';
+import type { ClanSummary } from '@/lib/api/types';
 
 export const metadata = { title: 'Temporadas | Organizador' };
 
 export default async function OrganizerSeasonsPage() {
   const seasons = await listSeasons();
+  // Escudos dos clãs: leitura existente por temporada; falha isolada não derruba a lista.
+  const clansBySeason = new Map<string, ClanSummary[]>(
+    await Promise.all(seasons.map(async (s) => [s.seasonId, (await orNull(getSeason(s.seasonId)))?.clans ?? ([] as ClanSummary[])] as const)),
+  );
   return (
     <>
-      <PageHeader title="Temporadas" actions={<Link href="/organizer/seasons/new" className={btnPrimary}>Nova temporada</Link>} />
+      <PageHeader title="Temporadas" subtitle="Suas campanhas" actions={<Link href="/organizer/seasons/new" className={btnPrimary}>Nova temporada</Link>} />
       {seasons.length === 0 ? (
         <StateBlock kind="empty" title="Crie sua primeira temporada" action={{ href: '/organizer/seasons/new', label: 'Nova temporada' }} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <MotionList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" stagger={0.06}>
           {seasons.map((s) => (
-            <li key={s.seasonId} className="rounded-md border-2 border-slate-600 bg-slate-900 p-4">
-              <h2 className="font-display text-lg text-amber-300">{s.name}</h2>
-              <p className="mt-1 text-sm text-slate-400">{formatDate(s.startsAt)} a {formatDate(s.endsAt)}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <StatusBadge status={s.status} />
-                {s.status !== 'CLOSED' ? <ClanLeaderChip count={s.clansWithoutLeader} /> : null}
-              </div>
-              <Link href={`/organizer/seasons/${s.seasonId}`} className={`${linkCls} mt-3 inline-block text-sm`}>Gerenciar</Link>
-            </li>
+            <CampaignCard
+              key={s.seasonId}
+              href={`/organizer/seasons/${s.seasonId}`}
+              name={s.name}
+              status={s.status}
+              cta="Gerenciar"
+              ctaLabel={`Gerenciar ${s.name}`}
+              meta={<>{formatDate(s.startsAt)} a {formatDate(s.endsAt)}</>}
+              body={
+                <>
+                  {(clansBySeason.get(s.seasonId) ?? []).map((c) => (
+                    <ClanBanner key={c.clanId} variant="shield" size="sm" name={c.name} colorHex={c.colorHex} crestUrl={c.crestUrl} />
+                  ))}
+                  {s.status !== 'CLOSED' ? <ClanLeaderChip count={s.clansWithoutLeader} /> : null}
+                </>
+              }
+            />
           ))}
-        </ul>
+        </MotionList>
       )}
     </>
   );

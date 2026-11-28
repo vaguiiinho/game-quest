@@ -1,8 +1,10 @@
 import { PublishQuestButton, QuestFormDialog } from '@/features/organizer/QuestFormDialog';
 import { OrganizerSeasonHeader } from '@/components/hud/OrganizerNav';
+import { FilterChips } from '@/components/ui-rpg/FilterChips';
+import { GamePanel } from '@/components/ui-rpg/GamePanel';
+import { RibbonTag } from '@/components/ui-rpg/RibbonTag';
 import { StatusBadge } from '@/components/ui-rpg/PageHeader';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
-import Link from 'next/link';
 import { formatDateTime } from '@/lib/format';
 import { getQuest, getSeason, listQuests } from '@/lib/api/reads';
 import type { QuestScope } from '@/lib/api/types';
@@ -18,31 +20,35 @@ export default async function OrganizerQuestsPage({ params, searchParams }: { pa
     <>
       <OrganizerSeasonHeader id={id} name={season.name} status={season.status} current="quests" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filtro" className="flex gap-3 text-sm">
-          <Link href={`/organizer/seasons/${id}/quests`} className="text-indigo-400 hover:underline">Todas</Link>
-          <Link href={`/organizer/seasons/${id}/quests?scope=INDIVIDUAL_GLOBAL`} className="text-indigo-400 hover:underline">Globais</Link>
-          <Link href={`/organizer/seasons/${id}/quests?scope=CLAN_COLLECTIVE`} className="text-indigo-400 hover:underline">Do clã</Link>
-        </nav>
+        <FilterChips
+          label="Filtro"
+          current={filter ?? 'ALL'}
+          items={[
+            { key: 'ALL', label: 'Todas', href: `/organizer/seasons/${id}/quests` },
+            { key: 'INDIVIDUAL_GLOBAL', label: 'Globais', href: `/organizer/seasons/${id}/quests?scope=INDIVIDUAL_GLOBAL` },
+            { key: 'CLAN_COLLECTIVE', label: 'Do clã', href: `/organizer/seasons/${id}/quests?scope=CLAN_COLLECTIVE` },
+          ]}
+        />
         {season.status !== 'CLOSED' ? <QuestFormDialog seasonId={id} /> : null}
       </div>
       {quests.length === 0 ? (
         <StateBlock kind="empty" title="Nenhuma missão" description="Crie a primeira missão da temporada." />
       ) : (
-        <div className="overflow-x-auto">
+        <GamePanel as="div" className="overflow-x-auto !p-2">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Missões da temporada</caption>
-            <thead className="text-slate-400"><tr><th scope="col" className="py-2">Título</th><th scope="col">Escopo</th><th scope="col">XP</th><th scope="col">Prazo</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead>
+            <thead className="font-display text-xs uppercase tracking-wider text-gold-300"><tr><th scope="col" className="px-3 py-2">Título</th><th scope="col">Escopo</th><th scope="col">XP</th><th scope="col">Prazo</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead>
             <tbody>
               {quests.map((q) => {
                 const full = draftById.get(q.questId);
                 return (
-                  <tr key={q.questId} className="border-t border-slate-700">
-                    <th scope="row" className="py-2 font-medium">{q.title}</th>
-                    <td>{q.scope === 'INDIVIDUAL_GLOBAL' ? 'Global' : 'Clã'}</td>
-                    <td className="font-mono">{q.baseXp}</td>
+                  <tr key={q.questId} className="border-t border-slate-700 transition-colors hover:bg-slate-800/50 motion-reduce:transition-none">
+                    <th scope="row" className="px-3 py-2 font-medium">{q.title}</th>
+                    <td><RibbonTag tone={q.scope === 'INDIVIDUAL_GLOBAL' ? 'rose' : 'indigo'}>{q.scope === 'INDIVIDUAL_GLOBAL' ? 'Global' : 'Clã'}</RibbonTag></td>
+                    <td className="font-mono text-gold-300">{q.baseXp}</td>
                     <td>{formatDateTime(q.deadline)}</td>
                     <td><StatusBadge status={q.status} /></td>
-                    <td className="flex flex-wrap gap-2 py-2">
+                    <td className="flex flex-wrap gap-2 px-1 py-2">
                       {q.status === 'DRAFT' && full ? <QuestFormDialog seasonId={id} quest={full} /> : null}
                       {q.status === 'DRAFT' ? <PublishQuestButton seasonId={id} questId={q.questId} /> : null}
                     </td>
@@ -51,7 +57,7 @@ export default async function OrganizerQuestsPage({ params, searchParams }: { pa
               })}
             </tbody>
           </table>
-        </div>
+        </GamePanel>
       )}
     </>
   );

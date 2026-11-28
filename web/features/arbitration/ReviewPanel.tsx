@@ -98,10 +98,10 @@ export function ReviewPanel(props: Props) {
   }
 
   return (
-    <article className="space-y-5" aria-label={`Avaliação de ${s.questTitle}`}>
+    <article className="panel-rpg ornament-corners space-y-5 p-4" aria-label={`Avaliação de ${s.questTitle}`}>
       <a href={listHref} className="text-sm text-indigo-400 lg:hidden">← Voltar para a fila</a>
       <header>
-        <h2 className="font-display text-xl text-amber-300">{s.questTitle}</h2>
+        <h2 className="panel-rpg-title mb-1 text-xl font-bold text-gold-300">{s.questTitle}</h2>
         <p className="text-sm text-slate-300">
           {s.authorName} · {s.clanName} · enviada em {formatDateTime(s.submittedAt)}
         </p>
@@ -123,7 +123,7 @@ export function ReviewPanel(props: Props) {
         <Alert tone="info">Esta entrega já foi avaliada ({s.status}).</Alert>
       ) : (
         <>
-          <fieldset className="space-y-3 rounded-md border-2 border-slate-600 p-3" disabled={pending}>
+          <fieldset className="space-y-3 rounded-md border border-slate-600 bg-ink-950/50 p-3" disabled={pending}>
             <legend className="px-1 text-sm font-semibold">Aprovar</legend>
             <label className="flex min-h-10 items-center gap-2 text-sm">
               <input type="checkbox" checked={withBonus} onChange={(e) => setWithBonus(e.target.checked)} />
@@ -149,7 +149,7 @@ export function ReviewPanel(props: Props) {
             {authorSuspended ? <p className="text-sm text-rose-300">{messageForCode('MEMBER_SUSPENDED')} (autor suspenso: aprovação bloqueada, rejeição permitida)</p> : null}
           </fieldset>
 
-          <fieldset className="space-y-3 rounded-md border-2 border-slate-600 p-3" disabled={pending}>
+          <fieldset className="space-y-3 rounded-md border border-slate-600 bg-ink-950/50 p-3" disabled={pending}>
             <legend className="px-1 text-sm font-semibold">Rejeitar</legend>
             <Field id="reject-feedback" label="Feedback para o autor (mín. 10 caracteres)" error={errors.rejectFeedback}>
               {(p) => <textarea {...p} rows={3} maxLength={1000} className={inputCls} value={rejectFeedback} onChange={(e) => setRejectFeedback(e.target.value)} />}
@@ -163,7 +163,7 @@ export function ReviewPanel(props: Props) {
 
       {alert ? <Alert>{alert}</Alert> : null}
 
-      <section aria-label="Arbitragem" className="space-y-2 rounded-md border-2 border-slate-600 p-3">
+      <section aria-label="Arbitragem" className="space-y-2 rounded-md border border-slate-600 bg-ink-950/50 p-3">
         <h3 className="text-sm font-semibold">Arbitragem</h3>
         {activeCards.length > 0 ? (
           <div className="flex flex-wrap gap-2">
