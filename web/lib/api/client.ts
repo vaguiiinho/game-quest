@@ -59,7 +59,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     }
     if (res.ok) return { ok: true, data: json as T };
     const err = (json ?? {}) as { code?: string; message?: string | string[] };
-    const code = err.code ?? (res.status === 401 ? 'UNAUTHORIZED' : res.status === 422 ? 'VALIDATION_ERROR' : 'UNKNOWN_ERROR');
+    const code = err.code ?? (res.status === 401 ? 'UNAUTHORIZED' : res.status === 422 || res.status === 400 ? 'VALIDATION_ERROR' : 'UNKNOWN_ERROR');
     return { ok: false, status: res.status, code, message: messageForCode(code) };
   } catch {
     return { ok: false, status: 0, code: 'NETWORK_ERROR', message: messageForCode('NETWORK_ERROR') };

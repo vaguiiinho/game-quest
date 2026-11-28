@@ -24,12 +24,30 @@ import {
   InMemorySeasonResultRepository,
   StubSeasonHighlightsSource,
 } from '../../src/modules/seasons/infrastructure/in-memory/in-memory-repositories';
+import { CARD_REPOSITORY } from '../../src/modules/arbitration/application/ports/card.repository';
+import { InMemoryCardRepository } from '../../src/modules/arbitration/infrastructure/in-memory/in-memory-card.repository';
+import { CLAN_QUEST_BONUS_REPOSITORY } from '../../src/modules/progression/application/ports/clan-quest-bonus.repository';
+import { WEEKLY_LEADER_LOG_REPOSITORY } from '../../src/modules/progression/application/ports/weekly-leader-log.repository';
+import { XP_COUNTER_REPOSITORY } from '../../src/modules/progression/application/ports/xp-counter.repository';
+import { XP_LEDGER_REPOSITORY } from '../../src/modules/progression/application/ports/xp-ledger.repository';
+import {
+  InMemoryClanQuestBonusRepository,
+  InMemoryWeeklyLeaderLogRepository,
+  InMemoryXpCounterRepository,
+  InMemoryXpLedgerRepository,
+} from '../../src/modules/progression/infrastructure/in-memory/in-memory-progression-repositories';
+import { REALTIME_NOTIFIER } from '../../src/shared/application/ports/realtime-notifier.port';
 import { CLOCK } from '../../src/shared/application/ports/clock.port';
 import { OBJECT_STORAGE } from '../../src/shared/application/ports/object-storage.port';
 import { UNIT_OF_WORK } from '../../src/shared/application/ports/unit-of-work.port';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import { configureApp } from '../../src/shared/presentation/configure-app';
-import { FakeObjectStorage, FixedClock, PassthroughUnitOfWork } from '../../src/shared/testing';
+import {
+  FakeObjectStorage,
+  FixedClock,
+  PassthroughUnitOfWork,
+  RecordingRealtimeNotifier,
+} from '../../src/shared/testing';
 
 export const TEST_ENV: Record<string, string> = {
   NODE_ENV: 'test',
@@ -52,10 +70,20 @@ export type TestApp = {
   quests: InMemoryQuestRepository;
   submissions: InMemorySubmissionRepository;
   storage: FakeObjectStorage;
+  cards: InMemoryCardRepository;
+  ledger: InMemoryXpLedgerRepository;
+  logs: InMemoryWeeklyLeaderLogRepository;
+  bonuses: InMemoryClanQuestBonusRepository;
+  notifier: RecordingRealtimeNotifier;
+};
+
+export type TestAppOptions = {
+  /** `true` mantem o `SocketIoRealtimeNotifier`/gateway reais (testes de Socket.IO). */
+  realRealtime?: boolean;
 };
 
 /** Sobe a AppModule completa com repositorios em memoria (sem Postgres/Redis/MinIO). */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   Object.assign(process.env, TEST_ENV);
   const clock = new FixedClock('2026-03-10T12:00:00.000Z');
   const users = new InMemoryUserRepository();
@@ -65,8 +93,13 @@ export async function createTestApp(): Promise<TestApp> {
   const quests = new InMemoryQuestRepository();
   const submissions = new InMemorySubmissionRepository();
   const storage = new FakeObjectStorage();
+  const cards = new InMemoryCardRepository();
+  const ledger = new InMemoryXpLedgerRepository();
+  const logs = new InMemoryWeeklyLeaderLogRepository();
+  const bonuses = new InMemoryClanQuestBonusRepository();
+  const notifier = new RecordingRealtimeNotifier();
 
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PrismaService)
     .useValue({})
     .overrideProvider(UNIT_OF_WORK)
@@ -93,12 +126,38 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(quests)
     .overrideProvider(SUBMISSION_REPOSITORY)
     .useValue(submissions)
+    .overrideProvider(CARD_REPOSITORY)
+    .useValue(cards)
+    .overrideProvider(XP_COUNTER_REPOSITORY)
+    .useValue(new InMemoryXpCounterRepository(members, clans, users))
+    .overrideProvider(XP_LEDGER_REPOSITORY)
+    .useValue(ledger)
+    .overrideProvider(WEEKLY_LEADER_LOG_REPOSITORY)
+    .useValue(logs)
+    .overrideProvider(CLAN_QUEST_BONUS_REPOSITORY)
+    .useValue(bonuses)
     .overrideGuard(ThrottlerGuard)
-    .useValue({ canActivate: () => true })
-    .compile();
+    .useValue({ canActivate: () => true });
+  if (!options.realRealtime) builder.overrideProvider(REALTIME_NOTIFIER).useValue(notifier);
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication();
   configureApp(app);
   await app.init();
-  return { app, clock, users, seasons, clans, members, quests, submissions, storage };
+  return {
+    app,
+    clock,
+    users,
+    seasons,
+    clans,
+    members,
+    quests,
+    submissions,
+    storage,
+    cards,
+    ledger,
+    logs,
+    bonuses,
+    notifier,
+  };
 }

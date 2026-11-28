@@ -43,6 +43,20 @@ export class PlayerRank extends ValueObject<{ value: PlayerRankName }> {
     return RANK_THRESHOLDS[this.index + 1]?.xp ?? null;
   }
 
+  /** Proxima patente; `null` na maxima. */
+  next(): PlayerRank | null {
+    const entry = RANK_THRESHOLDS[this.index + 1];
+    return entry ? new PlayerRank(entry.rank) : null;
+  }
+
+  /** Progresso (0-100, inteiro) ate a proxima patente dado o XP historico; 100 na maxima. */
+  progressPercent(historicalXp: number): number {
+    const next = this.nextThreshold();
+    if (next === null) return 100;
+    const floor = RANK_THRESHOLDS[this.index]?.xp ?? 0;
+    return Math.min(100, Math.max(0, Math.floor(((historicalXp - floor) * 100) / (next - floor))));
+  }
+
   isHigherThan(other: PlayerRank): boolean {
     return this.index > other.index;
   }

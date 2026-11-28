@@ -5,6 +5,17 @@ import { decodeJwtClaims, type SessionClaims } from '@/lib/jwt';
 export const SESSION_COOKIE = 'gq_token';
 const DEFAULT_MAX_AGE = 8 * 60 * 60;
 
+/**
+ * Flag `Secure` do cookie de sessao. `COOKIE_SECURE` ("true"/"false") tem precedencia;
+ * sem ela, segue NODE_ENV=production. Permite servir sem HTTPS (ex.: VPS sem TLS).
+ */
+export function isSecureCookie(env: Record<string, string | undefined> = process.env): boolean {
+  const flag = env.COOKIE_SECURE?.trim().toLowerCase();
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return env.NODE_ENV === 'production';
+}
+
 export async function getToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value;
 }
@@ -31,7 +42,7 @@ export async function setSession(token: string, expiresIn: unknown): Promise<voi
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     path: '/',
     maxAge: resolveMaxAge(expiresIn),
   });

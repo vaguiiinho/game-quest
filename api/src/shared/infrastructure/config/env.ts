@@ -7,6 +7,10 @@ export type AppEnv = {
   jwtSecret: string;
   jwtExpiresInSeconds: number;
   corsOrigin: string;
+  /** Cookie httpOnly com o JWT, lido no handshake do Socket.IO (ADR 0003). */
+  authCookieName: string;
+  /** Workers/filas BullMQ (weekly-rollover, red-card-expiry). Desligado por padrao em NODE_ENV=test. */
+  jobsEnabled: boolean;
   s3: {
     region: string;
     bucket: string;
@@ -95,6 +99,8 @@ export function loadEnv(source: Source): AppEnv {
     jwtSecret,
     jwtExpiresInSeconds,
     corsOrigin: optional('CORS_ORIGIN', 'http://localhost:3000'),
+    authCookieName: optional('AUTH_COOKIE_NAME', 'gq_token'),
+    jobsEnabled: optional('JOBS_ENABLED', nodeEnv === 'test' ? 'false' : 'true') === 'true',
     s3: {
       region: optional('S3_REGION', 'us-east-1'),
       bucket: required('S3_BUCKET'),

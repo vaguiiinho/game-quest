@@ -26,6 +26,8 @@ export type GetSubmissionOutput = {
   evaluatedAt: string | null;
   authorName: string;
   clanName: string;
+  /** Membro autor (null em missoes de cla): usado pelo painel de arbitragem para emitir cartoes. */
+  authorMemberId: string | null;
 };
 
 export class GetSubmissionUseCase {
@@ -73,6 +75,7 @@ export class GetSubmissionUseCase {
       evaluatedAt: submission.evaluatedAt?.toISOString() ?? null,
       authorName: (await this.seasons.findUserName(submission.submittedByUserId.value)) ?? '',
       clanName: (await this.seasons.findClanName(submission.clanId.value)) ?? '',
+      authorMemberId: submission.memberId?.value ?? null,
     };
   }
 }

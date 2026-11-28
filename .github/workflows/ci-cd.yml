@@ -1,0 +1,182 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint · Typecheck · Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run prisma:generate -w @game-quest/api
+
+      - name: Validar schema Prisma
+        run: npm run prisma:validate -w @game-quest/api
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes unitarios + cobertura
+        run: npm run test:cov
+
+      - name: Testes e2e (api)
+        run: npm run test:e2e -w @game-quest/api
+
+      - name: Build
+        run: npm run build
+
+  release:
+    name: Versionar (tag + release)
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calcular proxima versao
+        id: version
+        run: |
+          git fetch --tags --force
+          version="$(bash deploy/next-version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Proxima versao: $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Criar tag e GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "Release $VERSION"
+          git push origin "$VERSION"
+          gh release create "$VERSION" --title "$VERSION" --generate-notes --verify-tag
+
+  docker:
+    name: Build & push (${{ matrix.app }})
+    needs: release
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [api, web]
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_HUB_USERNAME }}/game-quest-${{ matrix.app }}:${{ env.VERSION }}
+            ${{ secrets.DOCKER_HUB_USERNAME }}/game-quest-${{ matrix.app }}:latest
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  deploy:
+    name: Deploy na VPS
+    needs: [release, docker]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PATH: ${{ secrets.VPS_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName ${VPS_HOST}
+            Port ${VPS_PORT:-22}
+            User ${VPS_USER}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Enviar compose, nginx e script de deploy
+        run: |
+          ssh vps "mkdir -p '${VPS_PATH}/nginx'"
+          scp deploy/docker-compose.prod.yml "vps:${VPS_PATH}/docker-compose.yml"
+          scp deploy/nginx/nginx.conf "vps:${VPS_PATH}/nginx/nginx.conf"
+          scp deploy/deploy-remote.sh "vps:${VPS_PATH}/deploy-remote.sh"
+
+      - name: Login no Docker Hub na VPS
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_ACCESS_TOKEN: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+        run: |
+          printf '%s' "$DOCKER_HUB_ACCESS_TOKEN" | ssh vps "docker login -u '${DOCKER_HUB_USERNAME}' --password-stdin"
+
+      - name: Atualizar containers
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+        run: |
+          ssh vps "DEPLOY_PATH='${VPS_PATH}' IMAGE_TAG='${VERSION}' DOCKERHUB_NAMESPACE='${DOCKER_HUB_USERNAME}' bash '${VPS_PATH}/deploy-remote.sh'"
+          echo "Deploy de $VERSION concluido" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Limpar chave SSH
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

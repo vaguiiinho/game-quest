@@ -3,6 +3,8 @@ import type { SeasonMember } from '../../domain/season-member.entity';
 
 export interface SeasonMemberRepository {
   findById(id: UniqueEntityId): Promise<SeasonMember | null>;
+  /** Como `findById`, mas bloqueia a linha (`SELECT ... FOR UPDATE`) ate o fim da transacao. */
+  findByIdForUpdate(id: UniqueEntityId): Promise<SeasonMember | null>;
   findByUserAndSeason(
     userId: UniqueEntityId,
     seasonId: UniqueEntityId,

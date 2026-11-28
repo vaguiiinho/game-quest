@@ -117,6 +117,48 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     return row ? toSubmissionDomain(row) : null;
   }
 
+  async findByIdForUpdate(id: UniqueEntityId): Promise<Submission | null> {
+    await this.host.client
+      .$queryRaw`SELECT id FROM submissions WHERE id = ${id.value}::uuid FOR UPDATE`;
+    return this.findById(id);
+  }
+
+  async findByQuestAndClan(questId: UniqueEntityId, clanId: UniqueEntityId): Promise<Submission[]> {
+    const rows = await this.host.client.submission.findMany({
+      where: { questId: questId.value, clanId: clanId.value, scope: 'INDIVIDUAL_GLOBAL' },
+    });
+    return rows.map(toSubmissionDomain);
+  }
+
+  async listPending(
+    seasonId: UniqueEntityId,
+    options: {
+      scope?: QuestScopeName;
+      after?: { submittedAt: Date; id: string };
+      limit: number;
+    },
+  ): Promise<Submission[]> {
+    const after = options.after;
+    const rows = await this.host.client.submission.findMany({
+      where: {
+        seasonId: seasonId.value,
+        status: 'PENDING',
+        scope: options.scope,
+        ...(after
+          ? {
+              OR: [
+                { submittedAt: { gt: after.submittedAt } },
+                { submittedAt: after.submittedAt, id: { gt: after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+      take: options.limit,
+    });
+    return rows.map(toSubmissionDomain);
+  }
+
   async findActiveByMember(
     questId: UniqueEntityId,
     memberId: UniqueEntityId,

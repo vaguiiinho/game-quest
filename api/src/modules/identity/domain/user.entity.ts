@@ -17,12 +17,12 @@ export type AvatarConfigData = {
 };
 
 export const DEFAULT_AVATAR_CONFIG: Readonly<AvatarConfigData> = Object.freeze({
-  body: 'body-1',
-  hair: 'hair-short',
-  hairColor: '#3B2F2F',
-  outfit: 'outfit-tunic',
+  body: 'body-01',
+  hair: 'hair-01',
+  hairColor: '#4A2C17',
+  outfit: 'outfit-novice',
   accessories: [],
-  frame: 'frame-none',
+  frame: 'frame-iron',
 });
 
 type UserProps = {
@@ -88,6 +88,11 @@ export class User extends Entity<UserProps> {
   }
   get createdAt(): Date {
     return this.props.createdAt;
+  }
+
+  /** Troca a configuracao do avatar (validada pelo VO `AvatarConfig` do modulo avatars). */
+  changeAvatar(config: AvatarConfigData): void {
+    this.props.avatarConfig = { ...config, accessories: [...config.accessories] };
   }
 
   /** historicalXp nunca decresce; recalcula patente (R15) e informa promocao. */

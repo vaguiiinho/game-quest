@@ -38,6 +38,9 @@ export class InMemoryClanRepository implements ClanRepository {
   findById(id: UniqueEntityId): Promise<Clan | null> {
     return Promise.resolve(this.items.get(id.value) ?? null);
   }
+  findByIdForUpdate(id: UniqueEntityId): Promise<Clan | null> {
+    return this.findById(id);
+  }
   findBySeason(seasonId: UniqueEntityId): Promise<Clan[]> {
     return Promise.resolve([...this.items.values()].filter((c) => c.seasonId.equals(seasonId)));
   }
@@ -52,6 +55,9 @@ export class InMemorySeasonMemberRepository implements SeasonMemberRepository {
 
   findById(id: UniqueEntityId): Promise<SeasonMember | null> {
     return Promise.resolve(this.items.get(id.value) ?? null);
+  }
+  findByIdForUpdate(id: UniqueEntityId): Promise<SeasonMember | null> {
+    return this.findById(id);
   }
   findByUserAndSeason(
     userId: UniqueEntityId,

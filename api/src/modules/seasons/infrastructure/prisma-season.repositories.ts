@@ -125,6 +125,11 @@ export class PrismaClanRepository implements ClanRepository {
     return row ? toClanDomain(row) : null;
   }
 
+  async findByIdForUpdate(id: UniqueEntityId): Promise<Clan | null> {
+    await this.host.client.$queryRaw`SELECT id FROM clans WHERE id = ${id.value}::uuid FOR UPDATE`;
+    return this.findById(id);
+  }
+
   async findBySeason(seasonId: UniqueEntityId): Promise<Clan[]> {
     const rows = await this.host.client.clan.findMany({
       where: { seasonId: seasonId.value },
@@ -165,6 +170,12 @@ export class PrismaSeasonMemberRepository implements SeasonMemberRepository {
   async findById(id: UniqueEntityId): Promise<SeasonMember | null> {
     const row = await this.host.client.seasonMember.findUnique({ where: { id: id.value } });
     return row ? toMemberDomain(row) : null;
+  }
+
+  async findByIdForUpdate(id: UniqueEntityId): Promise<SeasonMember | null> {
+    await this.host.client
+      .$queryRaw`SELECT id FROM season_members WHERE id = ${id.value}::uuid FOR UPDATE`;
+    return this.findById(id);
   }
 
   async findByUserAndSeason(

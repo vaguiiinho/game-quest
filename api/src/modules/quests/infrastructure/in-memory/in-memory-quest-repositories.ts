@@ -42,6 +42,48 @@ export class InMemorySubmissionRepository implements SubmissionRepository {
   findById(id: UniqueEntityId): Promise<Submission | null> {
     return Promise.resolve(this.items.get(id.value) ?? null);
   }
+  findByIdForUpdate(id: UniqueEntityId): Promise<Submission | null> {
+    return this.findById(id);
+  }
+  findByQuestAndClan(questId: UniqueEntityId, clanId: UniqueEntityId): Promise<Submission[]> {
+    return Promise.resolve(
+      [...this.items.values()].filter(
+        (s) =>
+          s.scope === 'INDIVIDUAL_GLOBAL' && s.questId.equals(questId) && s.clanId.equals(clanId),
+      ),
+    );
+  }
+  listPending(
+    seasonId: UniqueEntityId,
+    options: {
+      scope?: QuestScopeName;
+      after?: { submittedAt: Date; id: string };
+      limit: number;
+    },
+  ): Promise<Submission[]> {
+    const after = options.after;
+    return Promise.resolve(
+      [...this.items.values()]
+        .filter(
+          (s) =>
+            s.seasonId.equals(seasonId) &&
+            s.status === 'PENDING' &&
+            (!options.scope || s.scope === options.scope),
+        )
+        .sort(
+          (a, b) =>
+            a.submittedAt.getTime() - b.submittedAt.getTime() ||
+            a.id.value.localeCompare(b.id.value),
+        )
+        .filter(
+          (s) =>
+            !after ||
+            s.submittedAt.getTime() > after.submittedAt.getTime() ||
+            (s.submittedAt.getTime() === after.submittedAt.getTime() && s.id.value > after.id),
+        )
+        .slice(0, options.limit),
+    );
+  }
   findActiveByMember(
     questId: UniqueEntityId,
     memberId: UniqueEntityId,

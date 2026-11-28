@@ -40,7 +40,6 @@ import { ListSeasonsUseCase } from './application/use-cases/list-seasons.use-cas
 import { RemoveMemberUseCase } from './application/use-cases/remove-member.use-case';
 import { UpdateClanUseCase } from './application/use-cases/update-clan.use-case';
 import { UpdateSeasonUseCase } from './application/use-cases/update-season.use-case';
-import { NoopSeasonJobScheduler } from './infrastructure/noop-season-job-scheduler';
 import { PrismaSeasonHighlightsSource } from './infrastructure/prisma-season-highlights.source';
 import {
   PrismaClanRepository,
@@ -64,8 +63,7 @@ import { SeasonsController } from './presentation/seasons.controller';
     { provide: SEASON_RESULT_REPOSITORY, useClass: PrismaSeasonResultRepository },
     { provide: SEASON_HIGHLIGHTS_SOURCE, useClass: PrismaSeasonHighlightsSource },
     { provide: USER_DIRECTORY, useClass: IdentityUserDirectory },
-    // PONTO DE EXTENSAO (parte B): substituir por agendador BullMQ.
-    { provide: SEASON_JOB_SCHEDULER, useClass: NoopSeasonJobScheduler },
+    // SEASON_JOB_SCHEDULER vem do modulo global de filas (jobs/queue.module.ts)
     {
       provide: SEASON_ACCESS,
       useFactory: (seasons: SeasonRepository, members: SeasonMemberRepository) =>
@@ -182,7 +180,6 @@ import { SeasonsController } from './presentation/seasons.controller';
     CLAN_REPOSITORY,
     SEASON_MEMBER_REPOSITORY,
     USER_DIRECTORY,
-    SEASON_JOB_SCHEDULER,
     SeasonScopeGuard,
   ],
 })

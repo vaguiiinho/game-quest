@@ -1,0 +1,288 @@
+import { Test } from '@nestjs/testing';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import type { INestApplication } from '@nestjs/common';
+import { AppModule } from '../src/app.module';
+import { ExpireRedCardUseCase } from '../src/modules/arbitration/application/use-cases/expire-red-card.use-case';
+import { BullMqRuntime } from '../src/modules/jobs/infrastructure/bullmq-runtime';
+import { RolloverWeekUseCase } from '../src/modules/progression/application/use-cases/rollover-week.use-case';
+import { REALTIME_NOTIFIER } from '../src/shared/application/ports/realtime-notifier.port';
+import { OBJECT_STORAGE } from '../src/shared/application/ports/object-storage.port';
+import { PrismaService } from '../src/shared/infrastructure/prisma/prisma.service';
+import { configureApp } from '../src/shared/presentation/configure-app';
+import { FakeObjectStorage, RecordingRealtimeNotifier } from '../src/shared/testing';
+import { setupGame, type GameSetup } from './support/game-setup';
+
+/**
+ * Validacao contra Postgres + Redis REAIS (repositorios Prisma, UnitOfWork, UPDATE GREATEST,
+ * FOR UPDATE, BullMQ). Desligado por padrao: rode com
+ *   E2E_REAL_INFRA=1 DATABASE_URL=postgresql://... REDIS_URL=redis://... npm run test:e2e -w api
+ * (o banco precisa das migrations aplicadas; as tabelas sao TRUNCADAS).
+ */
+const enabled = process.env.E2E_REAL_INFRA === '1';
+const maybe = enabled ? describe : describe.skip;
+
+type Row = Record<string, number | string | null>;
+
+maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let g: GameSetup;
+  const notifier = new RecordingRealtimeNotifier();
+
+  const sql = (query: string): Promise<Row[]> => prisma.$queryRawUnsafe<Row[]>(query);
+
+  beforeAll(async () => {
+    Object.assign(process.env, {
+      NODE_ENV: 'test',
+      JOBS_ENABLED: 'true',
+      JWT_SECRET: 'real-infra-secret-with-more-than-sixteen-chars',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY: 'k',
+      S3_SECRET_KEY: 's',
+      S3_ENDPOINT: 'http://localhost:9000',
+    });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(OBJECT_STORAGE)
+      .useValue(new FakeObjectStorage())
+      .overrideProvider(REALTIME_NOTIFIER)
+      .useValue(notifier)
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE users, seasons, clans, season_members, quests, submissions, cards, xp_ledger_entries, weekly_leader_logs, clan_quest_bonuses, season_results CASCADE',
+    );
+    g = await setupGame({ app, clock: { now: () => new Date() } });
+  }, 60_000);
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('activation registers the weekly-rollover repeatable job in the season time zone', async () => {
+    const schedulers = await app.get(BullMqRuntime).queue('weekly-rollover').getJobSchedulers();
+    const mine = schedulers.find((s) => s.key === `season-${g.seasonId}`);
+    expect(mine).toMatchObject({ pattern: '0 0 * * 1', tz: 'America/Sao_Paulo' });
+  });
+
+  it('approves with bonus, clamps at zero, and keeps ledger == counters (CA3/CA4/CA7/CA9)', async () => {
+    const quest = await g.newQuest({ baseXp: 200 });
+    const submission = await g.submit('ana', quest);
+    const ok = await g
+      .approve(submission, { bonusXp: 100, bonusJustification: 'Trabalho excepcional' })
+      .expect(200);
+    expect(ok.body).toMatchObject({ baseXpAwarded: 200, bonusXpAwarded: 100 });
+    await g
+      .http()
+      .post(`/api/seasons/${g.seasonId}/xp-adjustments`)
+      .set(...g.auth('org'))
+      .send({
+        target: 'MEMBER',
+        targetId: g.memberIds.ana,
+        delta: -9999,
+        reason: 'Penalidade por infracao',
+      })
+      .expect(201);
+    const [member] = await sql(
+      `SELECT season_xp, weekly_xp FROM season_members WHERE id = '${g.memberIds.ana}'`,
+    );
+    expect(member).toMatchObject({ season_xp: 0, weekly_xp: 0 });
+    const [user] = await sql(`SELECT historical_xp, rank FROM users WHERE id = '${g.userIds.ana}'`);
+    expect(user).toMatchObject({ historical_xp: 300, rank: 'NOVICE' });
+    const [bonus] = await sql(
+      `SELECT reason, reference_id FROM xp_ledger_entries WHERE type = 'SUBMISSION_EXCELLENCE_BONUS'`,
+    );
+    expect(bonus).toMatchObject({ reason: 'Trabalho excepcional', reference_id: submission });
+  });
+
+  it('a ledger entry cannot be updated or deleted (trigger, R16)', async () => {
+    await expect(
+      prisma.$executeRawUnsafe(`UPDATE xp_ledger_entries SET amount = 1`),
+    ).rejects.toThrow();
+    await expect(prisma.$executeRawUnsafe(`DELETE FROM xp_ledger_entries`)).rejects.toThrow();
+  });
+
+  it('concurrent double approval of one submission: exactly one wins and XP is credited once', async () => {
+    const quest = await g.newQuest({ baseXp: 70 });
+    const submission = await g.submit('bia', quest);
+    const [a, b] = await Promise.all([g.approve(submission), g.approve(submission)]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const [row] = await sql(
+      `SELECT count(*)::int AS n, coalesce(sum(applied_season),0)::int AS xp FROM xp_ledger_entries WHERE reference_id = '${submission}'`,
+    );
+    expect(row).toMatchObject({ n: 1, xp: 70 });
+  });
+
+  it('concurrent last approvals of a clan grant the engagement bonus exactly once (R12)', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const quest = await g.newQuest({ baseXp: 10, title: `Missão concorrente ${round}` });
+      const [s1, s2] = [await g.submit('ana', quest), await g.submit('caio', quest)];
+      const [a, b] = await Promise.all([g.approve(s1), g.approve(s2)]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const bonuses = await sql(
+        `SELECT id FROM clan_quest_bonuses WHERE quest_id = '${quest}' AND clan_id = '${g.fenix}'`,
+      );
+      expect(bonuses).toHaveLength(1);
+      const [entries] = await sql(
+        `SELECT count(*)::int AS n FROM xp_ledger_entries WHERE type = 'CLAN_FULL_ENGAGEMENT_BONUS' AND reference_id = '${quest}'`,
+      );
+      expect(entries).toMatchObject({ n: 1 });
+    }
+  });
+
+  it('parallel adjustments are atomic (GREATEST + FOR UPDATE) and the ledger still sums to the counters', async () => {
+    const adjust = (delta: number) =>
+      g
+        .http()
+        .post(`/api/seasons/${g.seasonId}/xp-adjustments`)
+        .set(...g.auth('org'))
+        .send({
+          target: 'MEMBER',
+          targetId: g.memberIds.davi,
+          delta,
+          reason: 'Ajuste concorrente',
+        });
+    await Promise.all(Array.from({ length: 12 }, () => adjust(5).expect(201)));
+    const [after] = await sql(
+      `SELECT season_xp FROM season_members WHERE id = '${g.memberIds.davi}'`,
+    );
+    expect(after).toMatchObject({ season_xp: 60 });
+    await Promise.all(Array.from({ length: 4 }, () => adjust(-20).expect(201)));
+    const [floored] = await sql(
+      `SELECT season_xp FROM season_members WHERE id = '${g.memberIds.davi}'`,
+    );
+    expect(floored).toMatchObject({ season_xp: 0 });
+
+    // CA7: soma(applied*) == contador, para todos os membros, clas e usuarios
+    const members = await sql(`
+      SELECT m.id, m.season_xp,
+             coalesce((SELECT sum(applied_season) FROM xp_ledger_entries e WHERE e.member_id = m.id),0)::int AS ledger_season,
+             m.weekly_xp,
+             coalesce((SELECT sum(applied_weekly) FROM xp_ledger_entries e WHERE e.member_id = m.id),0)::int AS ledger_weekly
+        FROM season_members m`);
+    for (const m of members) {
+      expect(m.season_xp).toBe(m.ledger_season);
+      expect(m.weekly_xp).toBe(m.ledger_weekly);
+    }
+    const clans = await sql(`
+      SELECT c.total_xp,
+             coalesce((SELECT sum(applied_clan) FROM xp_ledger_entries e WHERE e.clan_id = c.id),0)::int AS ledger_clan
+        FROM clans c`);
+    for (const c of clans) expect(c.total_xp).toBe(c.ledger_clan);
+    const users = await sql(`
+      SELECT u.historical_xp,
+             coalesce((SELECT sum(applied_historical) FROM xp_ledger_entries e WHERE e.user_id = u.id),0)::int AS ledger_hist
+        FROM users u`);
+    for (const u of users) expect(u.historical_xp).toBe(u.ledger_hist);
+  });
+
+  it('yellow card voids exactly the next approval (CA5) and the red card blocks, then expires via BullMQ (CA6)', async () => {
+    await g
+      .http()
+      .post(`/api/seasons/${g.seasonId}/cards`)
+      .set(...g.auth('org'))
+      .send({ memberId: g.memberIds.bia, type: 'YELLOW', reason: 'Comportamento inadequado' })
+      .expect(201);
+    const quest = await g.newQuest({ baseXp: 40, title: 'Missão do cartão' });
+    const submission = await g.submit('bia', quest);
+    expect(
+      (
+        await g
+          .approve(submission, { bonusXp: 5, bonusJustification: 'Trabalho excepcional' })
+          .expect(200)
+      ).body,
+    ).toMatchObject({
+      status: 'VOIDED_BY_CARD',
+      baseXpAwarded: 0,
+      bonusXpAwarded: 0,
+    });
+    const [card] = await sql(
+      `SELECT status, consumed_by_submission_id FROM cards WHERE member_id = '${g.memberIds.bia}' AND type = 'YELLOW'`,
+    );
+    expect(card).toMatchObject({ status: 'CONSUMED', consumed_by_submission_id: submission });
+
+    notifier.events.length = 0;
+    const until = new Date(Date.now() + 2500).toISOString();
+    const red = await g
+      .http()
+      .post(`/api/seasons/${g.seasonId}/cards`)
+      .set(...g.auth('org'))
+      .send({
+        memberId: g.memberIds.bia,
+        type: 'RED',
+        reason: 'Comportamento inadequado',
+        suspendedUntil: until,
+      })
+      .expect(201);
+    const blocked = await g
+      .http()
+      .post(`/api/quests/${await g.newQuest({ title: 'Missão bloqueada' })}/submissions`)
+      .set(...g.auth('bia'))
+      .send({ evidenceKeys: [] })
+      .expect(403);
+    expect(blocked.body.code).toBe('MEMBER_SUSPENDED');
+
+    const deadline = Date.now() + 15_000;
+    while (!notifier.names().includes('cardExpired') && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(notifier.names()).toContain('cardExpired'); // worker BullMQ executou o job atrasado
+    const [expired] = await sql(
+      `SELECT status FROM cards WHERE id = '${red.body.cardId as string}'`,
+    );
+    expect(expired).toMatchObject({ status: 'EXPIRED' });
+    await g
+      .http()
+      .post(`/api/quests/${await g.newQuest({ title: 'Missão liberada' })}/submissions`)
+      .set(...g.auth('bia'))
+      .send({ evidenceKeys: [] })
+      .expect(201);
+    expect(
+      await app.get(ExpireRedCardUseCase).execute({ cardId: red.body.cardId as string }),
+    ).toMatchObject({ expired: false });
+  }, 30_000);
+
+  it('weekly rollover is idempotent for the same week (unique rolloverKey) and resets weeklyXp (CA11)', async () => {
+    await g.assignLeader(g.fenix, 'ana').expect(200);
+    const rollover = app.get(RolloverWeekUseCase);
+    const now = new Date(Date.now() + 8 * 86_400_000).toISOString();
+    const first = await rollover.execute({ seasonId: g.seasonId, now });
+    expect(first.leaders).toHaveLength(2);
+    const second = await rollover.execute({ seasonId: g.seasonId, now });
+    expect(second.leaders).toEqual([]);
+    const [logs] = await sql(
+      `SELECT count(*)::int AS n FROM weekly_leader_logs WHERE source = 'AUTO' AND season_id = '${g.seasonId}'`,
+    );
+    expect(logs).toMatchObject({ n: 2 });
+    const [weekly] = await sql(`SELECT coalesce(sum(weekly_xp),0)::int AS n FROM season_members`);
+    expect(weekly).toMatchObject({ n: 0 });
+    const board = await g
+      .http()
+      .get(`/api/seasons/${g.seasonId}/leaderboard`)
+      .set(...g.auth('ana'))
+      .expect(200);
+    expect(
+      (board.body.members as { isWeeklyLeader: boolean }[]).filter((m) => m.isWeeklyLeader),
+    ).toHaveLength(2);
+
+    // token: um por log vigente; o log AUTO novo concede novo token ao lider eleito
+    const leaderName = (
+      board.body.members as { name: string; clanId: string; isWeeklyLeader: boolean }[]
+    )
+      .find((m) => m.clanId === g.fenix && m.isWeeklyLeader)!
+      .name.toLowerCase() as 'ana' | 'caio';
+    const colleague = leaderName === 'ana' ? 'caio' : 'ana';
+    const token = (who: 'ana' | 'caio') =>
+      g
+        .http()
+        .post(`/api/seasons/${g.seasonId}/recognition-tokens`)
+        .set(...g.auth(who))
+        .send({ targetMemberId: g.memberIds[colleague], reason: 'Ajudou muito o time' });
+    await token(leaderName).expect(201);
+    expect((await token(leaderName).expect(409)).body.code).toBe('TOKEN_ALREADY_USED');
+  });
+});

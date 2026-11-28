@@ -9,7 +9,12 @@ import { loadQuest, loadSeasonInfo, resolveActorScope } from '../quest-access';
 import { toQuestFields, type QuestOutputFields } from '../quest-output';
 
 export type GetQuestInput = { actorId: string; questId: string };
-export type GetQuestOutput = QuestOutputFields & { canSubmit: boolean; blockReason: string | null };
+export type GetQuestOutput = QuestOutputFields & {
+  canSubmit: boolean;
+  blockReason: string | null;
+  /** Ultima submissao "minha" (do membro ou do cla, conforme o escopo); null se nao ha. */
+  mySubmissionId: string | null;
+};
 
 export class GetQuestUseCase {
   constructor(
@@ -25,7 +30,8 @@ export class GetQuestUseCase {
     const actor = await resolveActorScope(this.seasons, season, input.actorId);
     const fields = toQuestFields(quest);
 
-    if (actor.role === 'ORGANIZER') return { ...fields, canSubmit: false, blockReason: null };
+    if (actor.role === 'ORGANIZER')
+      return { ...fields, canSubmit: false, blockReason: null, mySubmissionId: null };
     // Participantes nao enxergam rascunhos.
     if (!quest.isPublished) throw new NotFoundError('QUEST_NOT_FOUND', 'Quest not found');
 
@@ -45,6 +51,16 @@ export class GetQuestUseCase {
       memberIsWeeklyLeader: member.isWeeklyLeader,
       hasActiveSubmission: active !== null,
     });
-    return { ...fields, canSubmit: eligibility.canSubmit, blockReason: eligibility.blockReason };
+    const [mine] = await this.submissions.findMine(
+      [quest.id],
+      UniqueEntityId.restore(member.id),
+      UniqueEntityId.restore(member.clanId),
+    );
+    return {
+      ...fields,
+      canSubmit: eligibility.canSubmit,
+      blockReason: eligibility.blockReason,
+      mySubmissionId: mine?.id.value ?? null,
+    };
   }
 }

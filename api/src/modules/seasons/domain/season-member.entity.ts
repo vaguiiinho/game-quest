@@ -102,4 +102,17 @@ export class SeasonMember extends Entity<MemberProps> {
   resetWeekly(): void {
     this.props.weeklyXp = 0;
   }
+
+  /**
+   * Piso zero (R7). Calculo de dominio (usado por repositorios em memoria); a persistencia real
+   * e via UPDATE atomico. Retorna o efeito efetivamente aplicado por contador.
+   */
+  applyXp(delta: { season: number; weekly: number }): { season: number; weekly: number } {
+    const season = Math.max(this.props.seasonXp + delta.season, 0);
+    const weekly = Math.max(this.props.weeklyXp + delta.weekly, 0);
+    const applied = { season: season - this.props.seasonXp, weekly: weekly - this.props.weeklyXp };
+    this.props.seasonXp = season;
+    this.props.weeklyXp = weekly;
+    return applied;
+  }
 }

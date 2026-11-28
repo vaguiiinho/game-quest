@@ -13,7 +13,7 @@ Plataforma web de gincana por temporadas: organizador cria temporada, clãs e mi
 ```
 /package.json                 # workspaces ["api","web"]; scripts test|typecheck|lint|test:cov -> npm run <x> --workspaces --if-present
 /docker-compose.yml           # nginx, web, api, postgres, redis (--appendonly yes, volume), minio (+ bucket init)
-/nginx/nginx.conf             # / -> web:3000 ; /api -> api:3001 ; /socket.io -> api:3001 (Upgrade/Connection headers)
+/deploy/nginx/nginx.conf           # / -> web:3000 ; /api -> api:3001 ; /socket.io -> api:3001 (Upgrade/Connection headers)
 /api                          # NestJS + Prisma
   prisma.config.ts, prisma/schema.prisma, prisma/migrations/ (init já gerada, com CHECKs/trigger), prisma/seed.ts
   src/generated/prisma/        # client Prisma 7 gerado (gitignored) — importar só em infrastructure/
@@ -296,7 +296,7 @@ Componente `<RpgAvatar config rank clanColor isLeader size />` (SC-compatível, 
 
 **Fase 1 — Infra & base**
 1. ~~Monorepo (workspaces, scripts raiz, ESLint/Prettier/TS strict, Jest na api, Vitest+Testing Library na web).~~ **Feito pelo Architect.**
-2. ~~`docker-compose.yml` + `nginx/nginx.conf` + `.env.example`~~ **feito**; falta: smoke `GET /api/health` via nginx com o compose no ar.
+2. ~~`docker-compose.yml` + `deploy/nginx/nginx.conf` + `.env.example`~~ **feito**; falta: smoke `GET /api/health` via nginx com o compose no ar.
 3. ~~`schema.prisma` completo + migration inicial~~ **feito** (validada em Postgres 17); falta: seed (organizer + 2 participantes dev).
 4. Shared: ~~`UniqueEntityId`, `Entity`, `DomainError`, filter, portas, `PrismaUnitOfWork`, clocks~~ **feito**; falta: VOs comuns (`XpAmount`, `XpDelta`, `Percentage`, `Reason`, `Justification`, `DateRange`) + config de env validada.
 5. identity: VOs, `User`, register/authenticate/get-current/create-organizer, guards (`JwtAuthGuard`, `RolesGuard`, `SeasonScopeGuard`). Testes: unit dos use cases com fakes; e2e login + 401/403.
