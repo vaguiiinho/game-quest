@@ -1,0 +1,70 @@
+name: Seed admin
+
+# Manual: cria o ADMIN ou promove a ADMIN o organizer com esse e-mail (idempotente).
+# Usa as mesmas credenciais SSH do deploy. Secrets: SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed-admin:
+    name: Seed admin na VPS
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+    steps:
+      - name: Validar secrets
+        env:
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$SEED_ADMIN_EMAIL" ] || [ -z "$SEED_ADMIN_PASSWORD" ]; then
+            echo "::error::Defina os secrets SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD no repositorio."
+            exit 1
+          fi
+
+      - name: Configurar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName ${VPS_HOST}
+            Port ${VPS_PORT:-22}
+            User ${VPS_USER}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Rodar seed na api
+        env:
+          SEED_ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+        # Credenciais vao pelo stdin (nao aparecem na linha de comando do ssh nem do docker).
+        run: |
+          printf '%s\n%s\n' "$SEED_ADMIN_EMAIL" "$SEED_ADMIN_PASSWORD" | ssh vps '
+            set -eu
+            IFS= read -r SEED_ADMIN_EMAIL
+            IFS= read -r SEED_ADMIN_PASSWORD
+            export SEED_ADMIN_EMAIL SEED_ADMIN_PASSWORD
+            docker exec -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD game-quest-api node dist/seed.js
+          '
+
+      - name: Limpar chave SSH
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

@@ -39,3 +39,6 @@ Na VPS: `sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=vX.Y.Z/' .env && docker compose up -d
 ## Consequências
 - Nenhum serviço publica portas no host. Uploads/downloads presigned passam pelo Nginx em `/<S3_BUCKET>/` (Host preservado para a assinatura SigV4). Console MinIO fechado.
 - TLS fica a cargo do Nginx compartilhado (o template já serve `/.well-known/acme-challenge/`). Sem HTTPS, usar `http://` nas URLs do `.env` e `COOKIE_SECURE=false`.
+
+## Seed do admin (workflow manual)
+`.github/workflows/seed-admin.yml` (`workflow_dispatch`, environment `production`) reutiliza as credenciais SSH do deploy e roda `node dist/seed.js` no container `game-quest-api`. Secrets: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (enviados pelo stdin, fora da linha de comando). Idempotente: cria o ADMIN ou promove o organizer com esse e-mail; recusa participante.
