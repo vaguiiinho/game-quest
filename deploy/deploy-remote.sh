@@ -4,7 +4,8 @@
 # Pre-requisitos:
 #   - $DEPLOY_PATH/.env criado a partir de deploy/.example.env
 #   - rede docker externa `projects-deploy-proxy` do Nginx compartilhado
-#   - $DEPLOY_PATH/nginx/gamequest.conf.template (enviado pelo CD)
+#   - $DEPLOY_PATH/nginx/{templates,templates-ssl}/gamequest.conf.template (enviados pelo CD)
+#   - $NGINX_INFRA_DIR/{templates,templates-ssl} existentes no Nginx compartilhado
 set -euo pipefail
 
 : "${DEPLOY_PATH:?}" "${IMAGE_TAG:?}" "${DOCKERHUB_NAMESPACE:?}"
@@ -26,9 +27,15 @@ trap 'echo "ERRO: deploy-remote.sh falhou na linha $LINENO (exit $?)." >&2' ERR
 PROXY_NETWORK=projects-deploy-proxy
 HOST="$(env_get GAME_QUEST_HOST)"
 BUCKET="$(env_get S3_BUCKET)"
-TEMPLATE_DIR="$(env_get NGINX_TEMPLATE_DIR)"
-TEMPLATE_DIR="${TEMPLATE_DIR:-/root/projects/infra/nginx/template}"
+NGINX_INFRA_DIR="$(env_get NGINX_INFRA_DIR)"
+NGINX_INFRA_DIR="${NGINX_INFRA_DIR:-/root/infra/nginx}"
 NGINX_CONTAINER="$(env_get NGINX_CONTAINER)"
+# Comando executado DENTRO do container do Nginx para aplicar os templates.
+# Padrao (imagem oficial): regenera conf.d a partir de /etc/nginx/templates, valida e recarrega.
+NGINX_RELOAD_CMD="$(env_get NGINX_RELOAD_CMD)"
+NGINX_RELOAD_CMD="${NGINX_RELOAD_CMD:-if [ -x /docker-entrypoint.d/20-envsubst-on-templates.sh ]; then /docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null; fi; nginx -t && nginx -s reload}"
+# Unico arquivo que este deploy escreve no Nginx compartilhado (nunca toca em outros projetos).
+NGINX_FILE=gamequest.conf.template
 for key in GAME_QUEST_HOST S3_BUCKET; do
   if [[ -z "$(env_get "$key")" ]]; then
     echo "ERRO: $key ausente no .env (compare com $DEPLOY_PATH/.example.env)." >&2
@@ -69,47 +76,76 @@ if [[ "$healthy" != true ]]; then
   exit 1
 fi
 
-# --- Nginx compartilhado: publica o server block e recarrega com validacao ---
-target="$TEMPLATE_DIR/gamequest.conf.template"
-rendered="$(mktemp)"
-sed -e "s|\${GAME_QUEST_HOST}|$HOST|g" -e "s|\${GAME_QUEST_S3_BUCKET}|$BUCKET|g" \
-  nginx/gamequest.conf.template > "$rendered"
+# --- Nginx compartilhado: publica os server blocks e recarrega com validacao ---
+# templates/      -> HTTP (bootstrap/ACME)    templates-ssl/ -> HTTPS
+# Escreve SOMENTE $NGINX_INFRA_DIR/<dir>/$NGINX_FILE; demais arquivos dos diretorios ficam intactos.
+declare -A backup=()
+
+render() {
+  sed -e "s|\${GAME_QUEST_HOST}|$HOST|g" -e "s|\${GAME_QUEST_S3_BUCKET}|$BUCKET|g" "nginx/$1/$NGINX_FILE"
+}
+
+# publish <dir>: retorna 0 se o arquivo mudou, 1 se ja estava igual.
+publish() {
+  local dir="$NGINX_INFRA_DIR/$1" dst="$NGINX_INFRA_DIR/$1/$NGINX_FILE" tmp
+  if [[ ! -d "$dir" || ! -w "$dir" ]]; then
+    echo "ERRO: $dir nao existe ou sem permissao de escrita (usuario $(id -un))." >&2
+    exit 1
+  fi
+  tmp="$(mktemp)"
+  render "$1" > "$tmp"
+  if cmp -s "$tmp" "$dst"; then rm -f "$tmp"; return 1; fi
+  backup[$1]=""
+  if [[ -f "$dst" ]]; then backup[$1]="$(mktemp)"; cp "$dst" "${backup[$1]}"; fi
+  install -m 644 "$tmp" "$dst"
+  rm -f "$tmp"
+  echo "Nginx: atualizado $dst"
+}
+
+restore() {
+  local dst="$NGINX_INFRA_DIR/$1/$NGINX_FILE"
+  if [[ -n "${backup[$1]:-}" ]]; then cp "${backup[$1]}" "$dst"; else rm -f "$dst"; fi
+  echo "Nginx: restaurado $dst" >&2
+}
+
+nginx_reload() { docker exec "$NGINX_CONTAINER" sh -c "$NGINX_RELOAD_CMD"; }
 
 if [[ -z "$NGINX_CONTAINER" ]]; then
   NGINX_CONTAINER="$(docker ps --filter "network=$PROXY_NETWORK" --format '{{.Names}} {{.Image}}' \
     | awk '$2 ~ /nginx/ {print $1; exit}')"
 fi
 
-if ! mkdir -p "$TEMPLATE_DIR" 2>/dev/null || [[ ! -w "$TEMPLATE_DIR" ]]; then
-  echo "ERRO: sem permissao de escrita em $TEMPLATE_DIR (usuario $(id -un))." >&2
-  exit 1
-fi
+changed=()
+for d in templates templates-ssl; do
+  if publish "$d"; then changed+=("$d"); fi
+done
 
-if cmp -s "$rendered" "$target"; then
-  echo "Nginx: server block sem alteracoes."
-  rm -f "$rendered"
+if [[ ${#changed[@]} -eq 0 ]]; then
+  echo "Nginx: server blocks sem alteracoes."
+elif [[ -z "$NGINX_CONTAINER" ]]; then
+  echo "AVISO: container do Nginx nao encontrado; templates copiados, recarregue o Nginx manualmente." >&2
+elif nginx_reload; then
+  echo "Nginx ($NGINX_CONTAINER) recarregado: ${changed[*]}."
 else
-  backup=""
-  [[ -f "$target" ]] && backup="$(mktemp)" && cp "$target" "$backup"
-  install -m 644 "$rendered" "$target"
-  rm -f "$rendered"
-
-  if [[ -z "$NGINX_CONTAINER" ]]; then
-    echo "AVISO: container do Nginx nao encontrado; template copiado para $target, recarregue o Nginx manualmente." >&2
-  else
-    # Imagem oficial: regenera conf.d a partir de /etc/nginx/templates e recarrega se a config for valida.
-    reload='if [ -x /docker-entrypoint.d/20-envsubst-on-templates.sh ]; then /docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null; fi; nginx -t && nginx -s reload'
-    if docker exec "$NGINX_CONTAINER" sh -c "$reload"; then
-      echo "Nginx ($NGINX_CONTAINER) recarregado com o server block de $HOST."
+  # Causa mais comum: certificado de $HOST ainda nao emitido. Mantem o HTTP no ar.
+  if [[ -v "backup[templates-ssl]" ]]; then
+    restore templates-ssl
+    if nginx_reload; then
+      echo "AVISO: template HTTPS rejeitado pelo nginx -t (certificado de $HOST existe?). Servindo apenas HTTP." >&2
     else
-      echo "ERRO: config do Nginx invalida; restaurando o server block anterior." >&2
-      if [[ -n "$backup" ]]; then cp "$backup" "$target"; else rm -f "$target"; fi
-      docker exec "$NGINX_CONTAINER" sh -c "$reload" || true
+      [[ -v "backup[templates]" ]] && restore templates
+      nginx_reload || true
+      echo "ERRO: config do Nginx invalida; templates do game-quest restaurados." >&2
       exit 1
     fi
+  else
+    restore templates
+    nginx_reload || true
+    echo "ERRO: config do Nginx invalida; template HTTP do game-quest restaurado." >&2
+    exit 1
   fi
-  [[ -n "$backup" ]] && rm -f "$backup"
 fi
+for f in "${backup[@]}"; do [[ -n "$f" ]] && rm -f "$f"; done
 
 echo "$IMAGE_TAG" > .deployed-version
 docker image prune -f >/dev/null

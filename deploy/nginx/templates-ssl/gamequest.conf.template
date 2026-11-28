@@ -1,0 +1,68 @@
+# game-quest com HTTPS (Nginx compartilhado, rede projects-deploy-proxy).
+# O deploy-remote.sh troca ${GAME_QUEST_HOST} e ${GAME_QUEST_S3_BUCKET} pelos valores do .env
+# e grava SOMENTE $NGINX_INFRA_DIR/templates-ssl/gamequest.conf.template.
+server {
+  listen 80;
+  server_name ${GAME_QUEST_HOST};
+
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+  }
+
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl;
+  server_name ${GAME_QUEST_HOST};
+  client_max_body_size 2m; # uploads vao ao MinIO (bloco proprio abaixo)
+
+  ssl_certificate /etc/letsencrypt/live/${GAME_QUEST_HOST}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${GAME_QUEST_HOST}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+
+  # REST: mantem o prefixo /api (Nest usa setGlobalPrefix('api')) -> sem barra no proxy_pass.
+  location /api/ {
+    proxy_pass http://game-quest-api:3001;
+    include /etc/nginx/includes/proxy.conf;
+  }
+
+  # Socket.IO (polling + upgrade para WebSocket).
+  location /socket.io/ {
+    proxy_pass http://game-quest-api:3001;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+  }
+
+  # Evidencias/avatares no MinIO via presigned URL (path-style: /<bucket>/<chave>).
+  # Host original e obrigatorio: faz parte da assinatura SigV4.
+  location ^~ /${GAME_QUEST_S3_BUCKET}/ {
+    proxy_pass http://game-quest-minio:9000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 12m; # evidencia: max 10 MB
+    proxy_request_buffering off;
+    proxy_buffering off;
+  }
+
+  location / {
+    proxy_pass http://game-quest-web:3000;
+    include /etc/nginx/includes/proxy.conf;
+  }
+}

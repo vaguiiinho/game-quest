@@ -1,6 +1,6 @@
-# Server block do game-quest para o Nginx compartilhado da VPS (rede projects-deploy-proxy).
-# O deploy-remote.sh substitui ${GAME_QUEST_HOST} e ${GAME_QUEST_S3_BUCKET} com valores do .env
-# e copia o resultado para $NGINX_TEMPLATE_DIR. Variaveis do Nginx ($host etc.) ficam intactas.
+# game-quest somente HTTP (bootstrap antes do certificado / emissao via ACME).
+# O deploy-remote.sh troca ${GAME_QUEST_HOST} e ${GAME_QUEST_S3_BUCKET} pelos valores do .env
+# e grava SOMENTE $NGINX_INFRA_DIR/templates/gamequest.conf.template.
 server {
   listen 80;
   server_name ${GAME_QUEST_HOST};

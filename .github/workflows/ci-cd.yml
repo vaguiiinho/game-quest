@@ -161,11 +161,12 @@ jobs:
             ServerAliveInterval 30
           EOF
 
-      - name: Enviar compose, template nginx, .example.env e script de deploy
+      - name: Enviar compose, templates nginx, .example.env e script de deploy
         run: |
-          ssh vps "mkdir -p '${VPS_PATH}/nginx'"
+          ssh vps "mkdir -p '${VPS_PATH}/nginx/templates' '${VPS_PATH}/nginx/templates-ssl' && rm -f '${VPS_PATH}/nginx/gamequest.conf.template'"
           scp deploy/docker-compose.prod.yml "vps:${VPS_PATH}/docker-compose.yml"
-          scp deploy/nginx/gamequest.conf.template "vps:${VPS_PATH}/nginx/gamequest.conf.template"
+          scp deploy/nginx/templates/gamequest.conf.template "vps:${VPS_PATH}/nginx/templates/gamequest.conf.template"
+          scp deploy/nginx/templates-ssl/gamequest.conf.template "vps:${VPS_PATH}/nginx/templates-ssl/gamequest.conf.template"
           scp deploy/.example.env "vps:${VPS_PATH}/.example.env"
           scp deploy/deploy-remote.sh "vps:${VPS_PATH}/deploy-remote.sh"
 
