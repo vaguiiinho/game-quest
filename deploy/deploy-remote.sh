@@ -5,7 +5,7 @@
 #   - $DEPLOY_PATH/.env criado a partir de deploy/.example.env
 #   - rede docker externa `projects-deploy-proxy` do Nginx compartilhado
 #   - $DEPLOY_PATH/nginx/{templates,templates-ssl}/gamequest.conf.template (enviados pelo CD)
-#   - $NGINX_INFRA_DIR/{templates,templates-ssl} existentes no Nginx compartilhado
+#   - diretorios PATH_TEMPLATE e PATH_TEMPLATE_SSL existentes no Nginx compartilhado
 set -euo pipefail
 
 : "${DEPLOY_PATH:?}" "${IMAGE_TAG:?}" "${DOCKERHUB_NAMESPACE:?}"
@@ -27,8 +27,14 @@ trap 'echo "ERRO: deploy-remote.sh falhou na linha $LINENO (exit $?)." >&2' ERR
 PROXY_NETWORK=projects-deploy-proxy
 HOST="$(env_get GAME_QUEST_HOST)"
 BUCKET="$(env_get S3_BUCKET)"
+# Diretorios de templates do Nginx compartilhado. Ordem: variavel de ambiente (secrets
+# PATH_TEMPLATE / PATH_TEMPLATE_SSL passados pelo CD) -> .env -> $NGINX_INFRA_DIR/templates{,-ssl}.
 NGINX_INFRA_DIR="$(env_get NGINX_INFRA_DIR)"
 NGINX_INFRA_DIR="${NGINX_INFRA_DIR:-/root/infra/nginx}"
+PATH_TEMPLATE="${PATH_TEMPLATE:-$(env_get PATH_TEMPLATE)}"
+PATH_TEMPLATE="${PATH_TEMPLATE:-$NGINX_INFRA_DIR/templates}"
+PATH_TEMPLATE_SSL="${PATH_TEMPLATE_SSL:-$(env_get PATH_TEMPLATE_SSL)}"
+PATH_TEMPLATE_SSL="${PATH_TEMPLATE_SSL:-$NGINX_INFRA_DIR/templates-ssl}"
 NGINX_CONTAINER="$(env_get NGINX_CONTAINER)"
 # Comando executado DENTRO do container do Nginx para aplicar os templates.
 # Padrao (imagem oficial): regenera conf.d a partir de /etc/nginx/templates, valida e recarrega.
@@ -78,8 +84,9 @@ fi
 
 # --- Nginx compartilhado: publica os server blocks e recarrega com validacao ---
 # templates/      -> HTTP (bootstrap/ACME)    templates-ssl/ -> HTTPS
-# Escreve SOMENTE $NGINX_INFRA_DIR/<dir>/$NGINX_FILE; demais arquivos dos diretorios ficam intactos.
+# Escreve SOMENTE <diretorio>/$NGINX_FILE; demais arquivos dos diretorios ficam intactos.
 declare -A backup=()
+declare -A target_dir=([templates]="${PATH_TEMPLATE%/}" [templates-ssl]="${PATH_TEMPLATE_SSL%/}")
 
 render() {
   sed -e "s|\${GAME_QUEST_HOST}|$HOST|g" -e "s|\${GAME_QUEST_S3_BUCKET}|$BUCKET|g" "nginx/$1/$NGINX_FILE"
@@ -87,7 +94,7 @@ render() {
 
 # publish <dir>: retorna 0 se o arquivo mudou, 1 se ja estava igual.
 publish() {
-  local dir="$NGINX_INFRA_DIR/$1" dst="$NGINX_INFRA_DIR/$1/$NGINX_FILE" tmp
+  local dir="${target_dir[$1]}" dst="${target_dir[$1]}/$NGINX_FILE" tmp
   if [[ ! -d "$dir" || ! -w "$dir" ]]; then
     echo "ERRO: $dir nao existe ou sem permissao de escrita (usuario $(id -un))." >&2
     exit 1
@@ -103,7 +110,7 @@ publish() {
 }
 
 restore() {
-  local dst="$NGINX_INFRA_DIR/$1/$NGINX_FILE"
+  local dst="${target_dir[$1]}/$NGINX_FILE"
   if [[ -n "${backup[$1]:-}" ]]; then cp "${backup[$1]}" "$dst"; else rm -f "$dst"; fi
   echo "Nginx: restaurado $dst" >&2
 }

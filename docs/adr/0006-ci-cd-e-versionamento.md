@@ -14,7 +14,7 @@ Workflow único `.github/workflows/ci-cd.yml`:
 | `ci` | PR e push na `main` | `npm ci`, prisma generate/validate, lint, typecheck, `test:cov`, e2e da api, build |
 | `release` | push na `main` com `ci` verde | `deploy/next-version.sh` calcula a versão, cria tag anotada `vX.Y.Z` e GitHub Release com notas geradas |
 | `docker` | após `release` | build/push de `<DOCKER_HUB_USERNAME>/game-quest-{api,web}` com tags `vX.Y.Z` e `latest` (cache GHA) |
-| `deploy` | após `docker` | copia `deploy/docker-compose.prod.yml` → `$VPS_PATH/docker-compose.yml`, `deploy/nginx/gamequest.conf.template` → `$VPS_PATH/nginx/`, `deploy/.example.env` e `deploy/deploy-remote.sh`; faz `docker login`, `pull`, `up -d`, healthcheck em `/api/health`, publica o server block no Nginx compartilhado (`NGINX_TEMPLATE_DIR`) e recarrega com `nginx -t` |
+| `deploy` | após `docker` | copia `deploy/docker-compose.prod.yml` → `$VPS_PATH/docker-compose.yml`, `deploy/nginx/templates{,-ssl}/gamequest.conf.template` → `$VPS_PATH/nginx/`, `deploy/.example.env` e `deploy/deploy-remote.sh`; faz `docker login`, `pull`, `up -d`, healthcheck em `/api/health`, publica os server blocks HTTP/HTTPS no Nginx compartilhado (`PATH_TEMPLATE`/`PATH_TEMPLATE_SSL`) e recarrega com `nginx -t` |
 
 **Versionamento** (tags git são a fonte da verdade; `package.json` não é alterado):
 - Sem tag anterior → `v1.0.0`.
@@ -23,10 +23,10 @@ Workflow único `.github/workflows/ci-cd.yml`:
 - `[major]` ou `BREAKING CHANGE` → incrementa **major**.
 - `concurrency` serializa `release` e `deploy`; tags criadas com `GITHUB_TOKEN` não disparam novos workflows (sem loop).
 
-**Secrets do repositório:** `DOCKER_HUB_USERNAME`, `DOCKER_HUB_ACCESS_TOKEN`, `VPS_HOST`, `VPS_PORT`, `VPS_USER`, `VPS_PATH`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. O job `deploy` usa o environment `production` (permite adicionar aprovação manual em Settings → Environments).
+**Secrets do repositório:** `DOCKER_HUB_USERNAME`, `DOCKER_HUB_ACCESS_TOKEN`, `VPS_HOST`, `VPS_PORT`, `VPS_USER`, `VPS_PATH`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, `PATH_TEMPLATE` e `PATH_TEMPLATE_SSL` (diretórios de templates HTTP/HTTPS do Nginx compartilhado; o deploy grava só `gamequest.conf.template` neles). O job `deploy` usa o environment `production` (permite adicionar aprovação manual em Settings → Environments).
 
 ## Pré-requisitos na VPS (uma vez)
-1. Docker Engine + plugin Compose v2; `curl`; usuário `VPS_USER` no grupo `docker` e com escrita em `NGINX_TEMPLATE_DIR` (padrão `/root/projects/infra/nginx/template`).
+1. Docker Engine + plugin Compose v2; `curl`; usuário `VPS_USER` no grupo `docker` e com escrita nos diretórios `PATH_TEMPLATE`/`PATH_TEMPLATE_SSL`.
 2. Nginx compartilhado no ar, ligado à rede docker externa `projects-deploy-proxy` e com `/etc/nginx/includes/proxy.conf`. O compose do game-quest não sobe Nginx próprio: `api`, `web` e `minio` entram nessa rede com os aliases `game-quest-*`.
 3. `cd $VPS_PATH && cp .example.env .env && chmod 600 .env` e trocar os valores `TROQUE-*` (o deploy recusa enquanto existirem). `IMAGE_TAG` e `DOCKERHUB_NAMESPACE` são gravados automaticamente pelo deploy.
 4. Seed do organizador inicial (uma vez, após o primeiro deploy):

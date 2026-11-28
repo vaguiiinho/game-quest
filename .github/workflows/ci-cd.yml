@@ -180,8 +180,10 @@ jobs:
       - name: Atualizar containers
         env:
           DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          PATH_TEMPLATE: ${{ secrets.PATH_TEMPLATE }}
+          PATH_TEMPLATE_SSL: ${{ secrets.PATH_TEMPLATE_SSL }}
         run: |
-          ssh vps "DEPLOY_PATH='${VPS_PATH}' IMAGE_TAG='${VERSION}' DOCKERHUB_NAMESPACE='${DOCKER_HUB_USERNAME}' bash '${VPS_PATH}/deploy-remote.sh'"
+          ssh vps "DEPLOY_PATH='${VPS_PATH}' IMAGE_TAG='${VERSION}' DOCKERHUB_NAMESPACE='${DOCKER_HUB_USERNAME}' PATH_TEMPLATE='${PATH_TEMPLATE}' PATH_TEMPLATE_SSL='${PATH_TEMPLATE_SSL}' bash '${VPS_PATH}/deploy-remote.sh'"
           echo "Deploy de $VERSION concluido" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Limpar chave SSH
