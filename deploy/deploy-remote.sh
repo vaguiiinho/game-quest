@@ -19,7 +19,9 @@ if grep -q 'TROQUE' .env; then
   exit 1
 fi
 
-env_get() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+# Chave ausente => string vazia (sem abortar pelo pipefail).
+env_get() { { grep -E "^$1=" .env || true; } | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+trap 'echo "ERRO: deploy-remote.sh falhou na linha $LINENO (exit $?)." >&2' ERR
 
 PROXY_NETWORK=projects-deploy-proxy
 HOST="$(env_get GAME_QUEST_HOST)"
@@ -27,7 +29,12 @@ BUCKET="$(env_get S3_BUCKET)"
 TEMPLATE_DIR="$(env_get NGINX_TEMPLATE_DIR)"
 TEMPLATE_DIR="${TEMPLATE_DIR:-/root/projects/infra/nginx/template}"
 NGINX_CONTAINER="$(env_get NGINX_CONTAINER)"
-: "${HOST:?defina GAME_QUEST_HOST no .env}" "${BUCKET:?defina S3_BUCKET no .env}"
+for key in GAME_QUEST_HOST S3_BUCKET; do
+  if [[ -z "$(env_get "$key")" ]]; then
+    echo "ERRO: $key ausente no .env (compare com $DEPLOY_PATH/.example.env)." >&2
+    exit 1
+  fi
+done
 
 if ! docker network inspect "$PROXY_NETWORK" >/dev/null 2>&1; then
   echo "ERRO: rede docker '$PROXY_NETWORK' nao existe (Nginx compartilhado nao esta no ar?)." >&2
