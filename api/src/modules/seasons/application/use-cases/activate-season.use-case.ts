@@ -25,10 +25,14 @@ export class ActivateSeasonUseCase {
       this.clans.findBySeason(season.id),
       this.members.findBySeason(season.id),
     ]);
-    const summaries = clans.map((clan) => ({
-      clanId: clan.id.value,
-      memberCount: members.filter((m) => m.clanId.equals(clan.id)).length,
-    }));
+    const summaries = clans.map((clan) => {
+      const clanMembers = members.filter((m) => m.clanId.equals(clan.id));
+      return {
+        clanId: clan.id.value,
+        memberCount: clanMembers.length,
+        hasLeader: clanMembers.some((m) => m.isWeeklyLeader),
+      };
+    });
     season.activate(summaries, this.clock.now());
     await this.seasons.save(season);
     await this.scheduler.scheduleWeeklyRollover(season.id.value, season.rules.timezone);

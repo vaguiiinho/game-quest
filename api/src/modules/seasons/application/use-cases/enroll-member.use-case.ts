@@ -40,8 +40,11 @@ export class EnrollMemberUseCase {
 
     const user = await this.users.findByEmail(input.participantEmail.trim().toLowerCase());
     if (!user) throw new NotFoundError('USER_NOT_FOUND', 'No user registered with this e-mail');
-    if (user.role === 'ORGANIZER') {
+    if (user.role === 'ORGANIZER' || user.role === 'ADMIN') {
       throw new ValidationError('Organizers cannot be season members', 'USER_IS_ORGANIZER');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new ValidationError('The user account is not active', 'USER_NOT_ACTIVE');
     }
     const userId = UniqueEntityId.restore(user.id);
     if (await this.members.findByUserAndSeason(userId, season.id)) {

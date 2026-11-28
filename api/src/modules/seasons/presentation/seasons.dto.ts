@@ -49,3 +49,8 @@ export class EnrollMemberDto {
   @IsUUID('4') clanId!: string;
   @IsString() @MaxLength(254) participantEmail!: string;
 }
+
+export class CrestUploadDto {
+  @IsString() @MaxLength(100) contentType!: string;
+  @IsInt() @Min(1) size!: number;
+}

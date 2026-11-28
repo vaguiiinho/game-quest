@@ -1,7 +1,13 @@
 import { Entity } from '../../../shared/domain/entity';
-import { ValidationError } from '../../../shared/domain/errors/domain-error';
+import {
+  ConflictError,
+  ForbiddenError,
+  ValidationError,
+} from '../../../shared/domain/errors/domain-error';
 import type { UserRole } from '../../../shared/domain/roles';
 import { UniqueEntityId } from '../../../shared/domain/value-objects/unique-entity-id.vo';
+import { AccountStatus } from './account-status.vo';
+import type { AssignableRole } from './assignable-role.vo';
 import { Email } from './email.vo';
 import { PasswordHash } from './password-hash.vo';
 import { PersonName } from './person-name.vo';
@@ -14,7 +20,28 @@ export type AvatarConfigData = {
   outfit: string;
   accessories: string[];
   frame: string;
+  /** V1.1 (R28): `face` sempre presente apos normalizacao; os demais aceitam `null`. */
+  face: string;
+  marking: string | null;
+  headwear: string | null;
+  cape: string | null;
 };
+
+/** Completa configs gravadas na V1 (6 campos) com os defaults da V1.1 (D11/R28). */
+export function normalizeAvatarConfig(raw: Partial<AvatarConfigData>): AvatarConfigData {
+  return {
+    body: raw.body ?? DEFAULT_AVATAR_CONFIG.body,
+    hair: raw.hair ?? DEFAULT_AVATAR_CONFIG.hair,
+    hairColor: raw.hairColor ?? DEFAULT_AVATAR_CONFIG.hairColor,
+    outfit: raw.outfit ?? DEFAULT_AVATAR_CONFIG.outfit,
+    accessories: [...(raw.accessories ?? [])],
+    frame: raw.frame ?? DEFAULT_AVATAR_CONFIG.frame,
+    face: raw.face ?? DEFAULT_AVATAR_CONFIG.face,
+    marking: raw.marking ?? null,
+    headwear: raw.headwear ?? null,
+    cape: raw.cape ?? null,
+  };
+}
 
 export const DEFAULT_AVATAR_CONFIG: Readonly<AvatarConfigData> = Object.freeze({
   body: 'body-01',
@@ -23,6 +50,10 @@ export const DEFAULT_AVATAR_CONFIG: Readonly<AvatarConfigData> = Object.freeze({
   outfit: 'outfit-novice',
   accessories: [],
   frame: 'frame-iron',
+  face: 'face-01',
+  marking: null,
+  headwear: null,
+  cape: null,
 });
 
 type UserProps = {
@@ -34,6 +65,9 @@ type UserProps = {
   rank: PlayerRank;
   avatarConfig: AvatarConfigData;
   createdAt: Date;
+  status: AccountStatus;
+  statusChangedAt: Date | null;
+  statusChangedById: UniqueEntityId | null;
 };
 
 export type RankPromotion = { promoted: boolean; from: PlayerRank; to: PlayerRank };
@@ -44,6 +78,8 @@ export class User extends Entity<UserProps> {
     email: Email;
     passwordHash: PasswordHash;
     role: UserRole;
+    /** Cadastro publico => PENDING_APPROVAL; seed/fixtures => ACTIVE. */
+    status: AccountStatus;
     now: Date;
   }): User {
     return new User(
@@ -56,6 +92,9 @@ export class User extends Entity<UserProps> {
         rank: PlayerRank.fromHistoricalXp(0),
         avatarConfig: { ...DEFAULT_AVATAR_CONFIG, accessories: [] },
         createdAt: input.now,
+        status: input.status,
+        statusChangedAt: null,
+        statusChangedById: null,
       },
       UniqueEntityId.create(),
     );
@@ -84,10 +123,73 @@ export class User extends Entity<UserProps> {
     return this.props.rank;
   }
   get avatarConfig(): AvatarConfigData {
-    return { ...this.props.avatarConfig, accessories: [...this.props.avatarConfig.accessories] };
+    return normalizeAvatarConfig(this.props.avatarConfig);
   }
   get createdAt(): Date {
     return this.props.createdAt;
+  }
+  get status(): AccountStatus {
+    return this.props.status;
+  }
+  get statusChangedAt(): Date | null {
+    return this.props.statusChangedAt;
+  }
+  get statusChangedById(): UniqueEntityId | null {
+    return this.props.statusChangedById;
+  }
+
+  isActive(): boolean {
+    return this.props.status.isActive();
+  }
+
+  /** R23: PENDING_APPROVAL|DEACTIVATED => ACTIVE. */
+  approve(actorId: UniqueEntityId, now: Date): void {
+    this.transitionTo(AccountStatus.active(), actorId, now);
+  }
+
+  /** R23: PENDING_APPROVAL|ACTIVE => DEACTIVATED. */
+  deactivate(actorId: UniqueEntityId, now: Date): void {
+    this.transitionTo(AccountStatus.deactivated(), actorId, now);
+  }
+
+  /** R24: PARTICIPANT <-> ORGANIZER. Conta ADMIN nunca muda (D6). */
+  changeRole(role: AssignableRole): void {
+    if (this.props.role === 'ADMIN') {
+      throw new ForbiddenError('CANNOT_MODIFY_ADMIN', 'Admin accounts cannot be modified');
+    }
+    if (this.props.role === role.value) {
+      throw new ConflictError('ROLE_UNCHANGED', `User already has role ${role.value}`);
+    }
+    this.props.role = role.value;
+  }
+
+  /** Somente o seed (D4): ORGANIZER => ADMIN. */
+  promoteToAdmin(): void {
+    if (this.props.role !== 'ORGANIZER') {
+      throw new ConflictError('ROLE_UNCHANGED', 'Only organizers can be promoted to admin');
+    }
+    this.props.role = 'ADMIN';
+  }
+
+  /** Seed: garante conta ativa sem registrar ator (bootstrap). */
+  ensureActive(now: Date): boolean {
+    if (this.props.status.isActive()) return false;
+    this.props.status = AccountStatus.active();
+    this.props.statusChangedAt = now;
+    this.props.statusChangedById = null;
+    return true;
+  }
+
+  private transitionTo(next: AccountStatus, actorId: UniqueEntityId, now: Date): void {
+    if (!this.props.status.canTransitionTo(next)) {
+      throw new ConflictError(
+        'INVALID_ACCOUNT_STATUS',
+        `Cannot change account from ${this.props.status.value} to ${next.value}`,
+      );
+    }
+    this.props.status = next;
+    this.props.statusChangedAt = now;
+    this.props.statusChangedById = actorId;
   }
 
   /** Troca a configuracao do avatar (validada pelo VO `AvatarConfig` do modulo avatars). */

@@ -3,10 +3,12 @@ import { PageHeader, StatusBadge } from '@/components/ui-rpg/PageHeader';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { formatDate } from '@/lib/format';
 import { listSeasons } from '@/lib/api/reads';
+import { redirectOrganizerToPanel } from '@/lib/guards';
 
 export const metadata = { title: 'Temporadas | Game Quest' };
 
 export default async function SeasonsPage() {
+  await redirectOrganizerToPanel();
   const seasons = await listSeasons();
   return (
     <>

@@ -1,15 +1,25 @@
+import type { ObjectStorage } from '../../../../shared/application/ports/object-storage.port';
 import type { UserRepository } from '../../../identity/application/ports/user.repository';
 import type { ClanRepository } from '../../../seasons/application/ports/clan.repository';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
+import { resolveCrestUrl } from '../../../seasons/application/crest-url';
 import { resolveSeasonScope } from '../season-scope';
 
 export const LEADERBOARD_MEMBER_LIMIT = 50;
 
 export type GetLeaderboardInput = { actorId: string; seasonId: string };
 export type GetLeaderboardOutput = {
-  clans: { clanId: string; name: string; colorHex: string; totalXp: number; position: number }[];
+  clans: {
+    clanId: string;
+    name: string;
+    colorHex: string;
+    crestUrl: string | null;
+    memberCount: number;
+    totalXp: number;
+    position: number;
+  }[];
   members: {
     memberId: string;
     userId: string;
@@ -28,6 +38,7 @@ export class GetLeaderboardUseCase {
     private readonly members: SeasonMemberRepository,
     private readonly clans: ClanRepository,
     private readonly users: UserRepository,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async execute(input: GetLeaderboardInput): Promise<GetLeaderboardOutput> {
@@ -50,15 +61,19 @@ export class GetLeaderboardUseCase {
       ),
     );
     return {
-      clans: [...clans]
-        .sort((a, b) => b.totalXp - a.totalXp || a.name.value.localeCompare(b.name.value))
-        .map((c, i) => ({
-          clanId: c.id.value,
-          name: c.name.value,
-          colorHex: c.colorHex.value,
-          totalXp: c.totalXp,
-          position: i + 1,
-        })),
+      clans: await Promise.all(
+        [...clans]
+          .sort((a, b) => b.totalXp - a.totalXp || a.name.value.localeCompare(b.name.value))
+          .map(async (c, i) => ({
+            clanId: c.id.value,
+            name: c.name.value,
+            colorHex: c.colorHex.value,
+            crestUrl: await resolveCrestUrl(this.storage, c.crestKey),
+            memberCount: members.filter((m) => m.clanId.equals(c.id)).length,
+            totalXp: c.totalXp,
+            position: i + 1,
+          })),
+      ),
       members: top.map((m, i) => ({
         memberId: m.id.value,
         userId: m.userId.value,

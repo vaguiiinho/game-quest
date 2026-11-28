@@ -285,4 +285,127 @@ maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
     await token(leaderName).expect(201);
     expect((await token(leaderName).expect(409)).body.code).toBe('TOKEN_ALREADY_USED');
   });
+
+  describe('V1.1 accounts on real Postgres', () => {
+    let adminAuth: [string, string];
+
+    beforeAll(async () => {
+      const res = await g
+        .http()
+        .post('/api/auth/login')
+        .send({ email: 'admin@x.com', password: 'Admin12345' })
+        .expect(200);
+      adminAuth = ['Authorization', `Bearer ${res.body.accessToken as string}`];
+    });
+
+    it('PrismaAccountAccess + list-users: pending signup, counts, keyset pagination, search', async () => {
+      const created = await g
+        .http()
+        .post('/api/auth/register')
+        .send({ name: 'Pendente', email: 'pendente@x.com', password: 'Senha1234' })
+        .expect(201);
+      expect(created.body.status).toBe('PENDING_APPROVAL');
+      const [row] = await sql(`SELECT status::text AS s FROM users WHERE email = 'pendente@x.com'`);
+      expect(row).toMatchObject({ s: 'PENDING_APPROVAL' });
+      const pending = await g
+        .http()
+        .get('/api/admin/users?status=PENDING_APPROVAL')
+        .set(...adminAuth)
+        .expect(200);
+      expect(pending.body.items.map((u: { email: string }) => u.email)).toEqual(['pendente@x.com']);
+      expect(pending.body.counts.pending).toBe(1);
+      const first = await g
+        .http()
+        .get('/api/admin/users?limit=2')
+        .set(...adminAuth)
+        .expect(200);
+      expect(first.body.items).toHaveLength(2);
+      const next = await g
+        .http()
+        .get(`/api/admin/users?limit=2&cursor=${first.body.nextCursor as string}`)
+        .set(...adminAuth)
+        .expect(200);
+      expect(next.body.items[0].userId).not.toBe(first.body.items[1].userId);
+      const found = await g
+        .http()
+        .get('/api/admin/users?q=PENDENTE')
+        .set(...adminAuth)
+        .expect(200);
+      expect(found.body.items).toHaveLength(1);
+    });
+
+    it('role change counts open memberships/seasons in the real transaction (D7, A7)', async () => {
+      const promote = (userId: string, role: string) =>
+        g
+          .http()
+          .patch(`/api/admin/users/${userId}/role`)
+          .set(...adminAuth)
+          .send({ role });
+      expect((await promote(g.userIds.caio, 'ORGANIZER').expect(409)).body.code).toBe(
+        'USER_HAS_OPEN_MEMBERSHIPS',
+      );
+      expect((await promote(g.userIds.org, 'PARTICIPANT').expect(409)).body.code).toBe(
+        'USER_OWNS_OPEN_SEASONS',
+      );
+      expect(
+        (
+          await g
+            .http()
+            .post(`/api/admin/users/${g.userIds.org}/deactivate`)
+            .set(...adminAuth)
+            .expect(409)
+        ).body.code,
+      ).toBe('USER_OWNS_OPEN_SEASONS');
+      const [org] = await sql(
+        `SELECT role::text AS r, status::text AS s FROM users WHERE id = '${g.userIds.org}'`,
+      );
+      expect(org).toMatchObject({ r: 'ORGANIZER', s: 'ACTIVE' });
+    });
+
+    it('CA-A4: deactivating a weekly leader clears it in the DB, blocks the token and excludes the user from the rollover', async () => {
+      await g.assignLeader(g.dragao, 'bia').expect(200);
+      const out = await g
+        .http()
+        .post(`/api/admin/users/${g.userIds.bia}/deactivate`)
+        .set(...adminAuth)
+        .expect(200);
+      expect(out.body).toEqual({
+        userId: g.userIds.bia,
+        status: 'DEACTIVATED',
+        leadershipsCleared: 1,
+      });
+      const [m] = await sql(
+        `SELECT is_weekly_leader AS l FROM season_members WHERE id = '${g.memberIds.bia}'`,
+      );
+      expect(m).toMatchObject({ l: false });
+      expect(
+        (
+          await g
+            .http()
+            .get('/api/me')
+            .set(...g.auth('bia'))
+            .expect(401)
+        ).body.code,
+      ).toBe('ACCOUNT_INACTIVE');
+      expect(notifier.events.some((e) => e.name === 'accountDeactivated')).toBe(true);
+
+      await sql(`UPDATE season_members SET weekly_xp = 50 WHERE id = '${g.memberIds.bia}'`);
+      await sql(`UPDATE season_members SET weekly_xp = 10 WHERE id = '${g.memberIds.davi}'`);
+      const now = new Date(Date.now() + 15 * 86_400_000).toISOString();
+      const out2 = await app.get(RolloverWeekUseCase).execute({ seasonId: g.seasonId, now });
+      expect(out2.leaders.find((l) => l.clanId === g.dragao)?.userId).toBe(g.userIds.davi);
+
+      expect((await g.assignLeader(g.dragao, 'bia').expect(422)).body.code).toBe('USER_NOT_ACTIVE');
+      await g
+        .http()
+        .post(`/api/admin/users/${g.userIds.bia}/approve`)
+        .set(...adminAuth)
+        .expect(200);
+      await g
+        .http()
+        .get('/api/me')
+        .set(...g.auth('bia'))
+        .expect(200);
+    }, 30_000);
+  });
 });

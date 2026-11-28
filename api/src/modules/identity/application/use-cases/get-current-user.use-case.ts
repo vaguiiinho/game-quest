@@ -8,6 +8,7 @@ export type GetCurrentUserOutput = {
   name: string;
   email: string;
   role: string;
+  status: string;
   historicalXp: number;
   rank: string;
   nextRankXp: number | null;
@@ -25,6 +26,7 @@ export class GetCurrentUserUseCase {
       name: user.name.value,
       email: user.email.value,
       role: user.role,
+      status: user.status.value,
       historicalXp: user.historicalXp,
       rank: user.rank.value,
       nextRankXp: user.rank.nextThreshold(),

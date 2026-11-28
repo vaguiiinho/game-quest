@@ -1,9 +1,15 @@
+import type { AccountStatusName, UserRole } from '../shared/domain/roles';
 import { UniqueEntityId } from '../shared/domain/value-objects/unique-entity-id.vo';
 import { DateRange } from '../shared/domain/value-objects/date-range.vo';
 import { Percentage } from '../shared/domain/value-objects/percentage.vo';
 import { XpAmount } from '../shared/domain/value-objects/xp-amount.vo';
 import { DateFnsWeekCalendar } from '../shared/infrastructure/time/date-fns-week-calendar';
-import { FixedClock, PassthroughUnitOfWork, RecordingRealtimeNotifier } from '../shared/testing';
+import {
+  FakeObjectStorage,
+  FixedClock,
+  PassthroughUnitOfWork,
+  RecordingRealtimeNotifier,
+} from '../shared/testing';
 import { ClanEngagementService } from '../modules/arbitration/application/clan-engagement.service';
 import { ApproveSubmissionUseCase } from '../modules/arbitration/application/use-cases/approve-submission.use-case';
 import { ExpireRedCardUseCase } from '../modules/arbitration/application/use-cases/expire-red-card.use-case';
@@ -18,6 +24,12 @@ import {
 } from '../modules/arbitration/infrastructure/in-memory/in-memory-card.repository';
 import { GetAvatarCatalogUseCase } from '../modules/avatars/application/use-cases/get-avatar-catalog.use-case';
 import { UpdateAvatarUseCase } from '../modules/avatars/application/use-cases/update-avatar.use-case';
+import { ApproveUserUseCase } from '../modules/identity/application/use-cases/approve-user.use-case';
+import { ChangeUserRoleUseCase } from '../modules/identity/application/use-cases/change-user-role.use-case';
+import { DeactivateUserUseCase } from '../modules/identity/application/use-cases/deactivate-user.use-case';
+import { ListUsersUseCase } from '../modules/identity/application/use-cases/list-users.use-case';
+import { InMemoryAccountMembershipGateway } from '../modules/identity/infrastructure/in-memory/in-memory-account-membership.gateway';
+import { AccountStatus } from '../modules/identity/domain/account-status.vo';
 import { Email } from '../modules/identity/domain/email.vo';
 import { PasswordHash } from '../modules/identity/domain/password-hash.vo';
 import { PersonName } from '../modules/identity/domain/person-name.vo';
@@ -47,6 +59,7 @@ import {
   InMemoryQuestRepository,
   InMemorySubmissionRepository,
 } from '../modules/quests/infrastructure/in-memory/in-memory-quest-repositories';
+import { IdentityUserDirectory } from '../modules/seasons/infrastructure/user-directory.adapter';
 import { ClanName } from '../modules/seasons/domain/clan-name.vo';
 import { Clan } from '../modules/seasons/domain/clan.entity';
 import { ColorHex } from '../modules/seasons/domain/color-hex.vo';
@@ -86,6 +99,9 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
   const logs = new InMemoryWeeklyLeaderLogRepository();
   const bonuses = new InMemoryClanQuestBonusRepository();
   const counters = new InMemoryXpCounterRepository(members, clans, users);
+  const directory = new IdentityUserDirectory(users);
+  const membership = new InMemoryAccountMembershipGateway(seasons, members, calendar);
+  const storage = new FakeObjectStorage();
   const awarder = new XpAwarder(counters, ledger, uow);
   const engagement = new ClanEngagementService(
     members,
@@ -96,12 +112,17 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
     awarder,
   );
 
-  const addUser = async (name: string, role: 'ORGANIZER' | 'PARTICIPANT' = 'PARTICIPANT') => {
+  const addUser = async (
+    name: string,
+    role: UserRole = 'PARTICIPANT',
+    status: AccountStatusName = 'ACTIVE',
+  ) => {
     const user = User.create({
       name: PersonName.create(name),
       email: Email.create(`${name.toLowerCase()}@x.com`),
       passwordHash: PasswordHash.create(HASH),
       role,
+      status: AccountStatus.create(status),
       now: clock.now(),
     });
     await users.save(user);
@@ -151,8 +172,8 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
   const davi = await addPlayer('Davi', dragao);
   season.activate(
     [
-      { clanId: fenix.id.value, memberCount: 2 },
-      { clanId: dragao.id.value, memberCount: 2 },
+      { clanId: fenix.id.value, memberCount: 2, hasLeader: true },
+      { clanId: dragao.id.value, memberCount: 2, hasLeader: true },
     ],
     clock.now(),
   );
@@ -177,6 +198,8 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
     notifier,
     calendar,
     users,
+    directory,
+    storage,
     seasons,
     clans,
     members,
@@ -238,6 +261,7 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
       seasons,
       clans,
       members,
+      directory,
       logs,
       calendar,
       uow,
@@ -248,6 +272,7 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
       seasons,
       clans,
       members,
+      directory,
       logs,
       counters,
       calendar,
@@ -255,9 +280,14 @@ export async function buildGame(rules: SeasonRulesInput = {}) {
       notifier,
       clock,
     ),
-    leaderboard: new GetLeaderboardUseCase(seasons, members, clans, users),
+    leaderboard: new GetLeaderboardUseCase(seasons, members, clans, users, storage),
     progress: new GetPlayerProgressUseCase(seasons, members, clans, users, logs, clock),
     getLedger: new GetXpLedgerUseCase(seasons, members, ledger, users),
+    membership,
+    approveUser: new ApproveUserUseCase(users, clock),
+    deactivateUser: new DeactivateUserUseCase(users, membership, uow, notifier, clock),
+    changeUserRole: new ChangeUserRoleUseCase(users, membership, uow),
+    listUsers: new ListUsersUseCase(users),
     avatarCatalog: new GetAvatarCatalogUseCase(users),
     updateAvatar: new UpdateAvatarUseCase(users),
 

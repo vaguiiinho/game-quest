@@ -6,7 +6,7 @@ import type { CardItem, Submission } from '@/lib/api/types';
 import { Alert, Field } from '@/components/ui-rpg/Field';
 import { CardStatusChip } from '@/components/ui-rpg/CardStatusChip';
 import { useToast } from '@/components/ui-rpg/Toast';
-import { btnDanger, btnPrimary, inputCls } from '@/components/ui-rpg/styles';
+import { btnDanger, inputCls } from '@/components/ui-rpg/styles';
 import { formatDateTime } from '@/lib/format';
 import { messageForCode } from '@/lib/errors/messages';
 import { rankLabel, isPlayerRank } from '@/lib/rank';
@@ -143,8 +143,8 @@ export function ReviewPanel(props: Props) {
             <Field id="feedback" label="Comentário (opcional)">
               {(p) => <textarea {...p} rows={2} maxLength={1000} className={inputCls} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}
             </Field>
-            <button type="button" className={btnPrimary} onClick={approve} disabled={pending || authorSuspended}>
-              Aprovar
+            <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 disabled:opacity-50" onClick={approve} disabled={pending || authorSuspended}>
+              <span aria-hidden="true">✔</span> Aprovar
             </button>
             {authorSuspended ? <p className="text-sm text-rose-300">{messageForCode('MEMBER_SUSPENDED')} (autor suspenso: aprovação bloqueada, rejeição permitida)</p> : null}
           </fieldset>
@@ -154,8 +154,8 @@ export function ReviewPanel(props: Props) {
             <Field id="reject-feedback" label="Feedback para o autor (mín. 10 caracteres)" error={errors.rejectFeedback}>
               {(p) => <textarea {...p} rows={3} maxLength={1000} className={inputCls} value={rejectFeedback} onChange={(e) => setRejectFeedback(e.target.value)} />}
             </Field>
-            <button type="button" className={btnDanger} onClick={reject}>
-              Rejeitar
+            <button type="button" className={`${btnDanger} bg-rose-700 !text-white hover:bg-rose-600`} onClick={reject}>
+              <span aria-hidden="true">✖</span> Rejeitar
             </button>
           </fieldset>
         </>

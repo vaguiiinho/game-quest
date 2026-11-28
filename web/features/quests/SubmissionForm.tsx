@@ -6,6 +6,7 @@ import { Alert, Field } from '@/components/ui-rpg/Field';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnGhost, btnPrimary, inputCls } from '@/components/ui-rpg/styles';
 import { messageForCode } from '@/lib/errors/messages';
+import { putFile } from '@/lib/upload';
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -23,19 +24,6 @@ export function validateEvidenceFile(file: { type: string; size: number }): stri
   if (!ALLOWED.includes(file.type)) return messageForCode('INVALID_EVIDENCE_TYPE');
   if (file.size > MAX_SIZE) return messageForCode('EVIDENCE_TOO_LARGE');
   return null;
-}
-
-/** PUT direto ao storage com progresso (XHR, pois fetch não expõe upload progress). */
-function putFile(url: string, file: File, onProgress: (pct: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', url);
-    xhr.setRequestHeader('Content-Type', file.type);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error('network'));
-    xhr.send(file);
-  });
 }
 
 type Props = { seasonId: string; questId: string; requiresEvidence: boolean };

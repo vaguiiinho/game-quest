@@ -167,8 +167,10 @@ describe('realtime gateway (e2e, Socket.IO with cookie auth)', () => {
   });
 
   it('leader:changed is broadcast to the season when the organizer designates a leader', async () => {
+    // a lideranca da Bia ja foi removida pelo cartao vermelho (leader:changed com userId null)
+    const before = names(ana).filter((n) => n === 'leader:changed').length;
     await g.assignLeader(g.dragao, 'davi').expect(200);
-    const [changed] = await waitFor(ana, 'leader:changed');
+    const changed = (await waitFor(ana, 'leader:changed', before + 1)).at(-1);
     expect(changed!.payload).toMatchObject({
       seasonId: g.seasonId,
       clanId: g.dragao,

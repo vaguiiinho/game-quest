@@ -11,6 +11,7 @@ import {
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { ClanRepository } from '../../../seasons/application/ports/clan.repository';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
+import type { UserDirectory } from '../../../seasons/application/ports/user-directory.port';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
 import { assertOrganizer, loadSeason } from '../../../seasons/application/season-guards';
 import { WeekStart } from '../../../seasons/domain/week-start.vo';
@@ -31,6 +32,7 @@ export class AssignWeeklyLeaderUseCase {
     private readonly seasons: SeasonRepository,
     private readonly clans: ClanRepository,
     private readonly members: SeasonMemberRepository,
+    private readonly users: UserDirectory,
     private readonly logs: WeeklyLeaderLogRepository,
     private readonly calendar: WeekCalendar,
     private readonly uow: UnitOfWork,
@@ -56,6 +58,10 @@ export class AssignWeeklyLeaderUseCase {
       }
       if (target.isSuspended(now)) {
         throw new ForbiddenError('MEMBER_SUSPENDED', 'The member is suspended by a red card');
+      }
+      const account = await this.users.findById(target.userId.value);
+      if (account?.status !== 'ACTIVE') {
+        throw new ValidationError('The member account is not active', 'USER_NOT_ACTIVE');
       }
       const clanMembers = (await this.members.findBySeason(season.id)).filter((m) =>
         m.clanId.equals(clan.id),

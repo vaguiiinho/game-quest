@@ -9,7 +9,7 @@ const redirect = vi.fn((url: string) => {
 });
 vi.mock('next/navigation', () => ({ redirect: (u: string) => redirect(u) }));
 
-import { ApiError, apiGet, apiRequest } from './client';
+import { ApiError, apiGet, apiRequest, assertSafeApiPath } from './client';
 
 const fetchMock = vi.fn();
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -69,9 +69,30 @@ describe('apiGet', () => {
     await expect(apiGet('/me')).rejects.toThrow('NEXT_REDIRECT');
     expect(redirect).toHaveBeenCalledWith('/login');
   });
+  it('sends revoked sessions through /session-expired (cookie is cleared there)', async () => {
+    fetchMock.mockResolvedValue(json(401, { code: 'ACCOUNT_INACTIVE' }));
+    await expect(apiGet('/me')).rejects.toThrow('NEXT_REDIRECT');
+    expect(redirect).toHaveBeenCalledWith('/session-expired?reason=inactive');
+  });
+  it('keeps error details from the API', async () => {
+    fetchMock.mockResolvedValue(json(409, { code: 'CLAN_WITHOUT_LEADER', details: { clanIds: ['c1'] } }));
+    expect(await apiRequest('/x')).toMatchObject({ ok: false, details: { clanIds: ['c1'] } });
+  });
   it('throws ApiError with the code otherwise', async () => {
     fetchMock.mockResolvedValue(json(404, { code: 'SEASON_NOT_FOUND' }));
     await expect(apiGet('/seasons/1')).rejects.toMatchObject({ name: 'ApiError', code: 'SEASON_NOT_FOUND' });
     expect(new ApiError(404, 'SEASON_NOT_FOUND').message).toBe('Temporada não encontrada.');
   });
+});
+
+describe('assertSafeApiPath', () => {
+  it.each(['/seasons/abc', '/seasons/0f8b2c1e-1d2a-4c3b-9e8f-1a2b3c4d5e6f/clans', '/me'])('aceita %s', (p) => {
+    expect(() => assertSafeApiPath(p)).not.toThrow();
+  });
+  it.each(['/seasons/../admin/users', '/seasons/x?role=ADMIN', '/seasons/x#y', '/seasons/%2e%2e/x', '/seasons/a%2Fb', 'seasons/x', '/a\\b', '/seasons/./x'])(
+    'recusa %s',
+    (p) => {
+      expect(() => assertSafeApiPath(p)).toThrow('Unsafe API path');
+    },
+  );
 });

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { CreateOrganizerUseCase } from '../src/modules/identity/application/use-cases/create-organizer.use-case';
 import { UniqueEntityId } from '../src/shared/domain/value-objects/unique-entity-id.vo';
-import { createTestApp, type TestApp } from './support/create-test-app';
+import { activateAllUsers, createTestApp, type TestApp } from './support/create-test-app';
 
 describe('seasons + quests (e2e)', () => {
   let t: TestApp;
@@ -36,6 +36,7 @@ describe('seasons + quests (e2e)', () => {
         .send({ name, email, password: 'Senha1234' })
         .expect(201);
     }
+    activateAllUsers(t);
     await login('org', 'org@x.com', 'Organizer123');
     await login('org2', 'org2@x.com', 'Organizer123');
     for (const who of ['ana', 'bia', 'caio', 'zed']) await login(who, `${who}@x.com`, 'Senha1234');
@@ -327,6 +328,23 @@ describe('seasons + quests (e2e)', () => {
         .post(`/api/seasons/${seasonId}/activate`)
         .set(...auth('org2'))
         .expect(403);
+      // CA-L1: sem lider => 409 CLAN_WITHOUT_LEADER com os clanIds; define o lider em DRAFT e ativa
+      const blocked = await http()
+        .post(`/api/seasons/${seasonId}/activate`)
+        .set(...auth('org'))
+        .expect(409);
+      expect(blocked.body).toMatchObject({ code: 'CLAN_WITHOUT_LEADER' });
+      expect((blocked.body.details.clanIds as string[]).sort()).toEqual([fenix, dragao].sort());
+      for (const [clanId, who] of [
+        [fenix, 'ana'],
+        [dragao, 'bia'],
+      ] as const) {
+        await http()
+          .post(`/api/seasons/${seasonId}/clans/${clanId}/leader`)
+          .set(...auth('org'))
+          .send({ memberId: memberIds[who] })
+          .expect(200);
+      }
       await http()
         .post(`/api/seasons/${seasonId}/activate`)
         .set(...auth('org'))

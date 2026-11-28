@@ -28,4 +28,11 @@ describe('catalog', () => {
     expect(normalizeSlot('ACCESSORIES')).toBe('accessory');
     expect(normalizeSlot('weird')).toBeNull();
   });
+
+  it('completes missing V1.1 fields with defaults and drops locked/invalid optional items', () => {
+    const old = { body: 'body-01', hair: 'hair-01', hairColor: '#4A2C17', outfit: 'outfit-novice', accessories: [], frame: 'frame-iron' };
+    expect(sanitizeConfig(old, 'NOVICE')).toMatchObject({ face: 'face-01', marking: null, headwear: null, cape: null });
+    const c = sanitizeConfig({ ...old, face: 'face-05', marking: 'mark-rune-glow', headwear: 'hw-hood', cape: 'hair-01' }, 'NOVICE');
+    expect(c).toMatchObject({ face: 'face-01', marking: null, headwear: 'hw-hood', cape: null });
+  });
 });

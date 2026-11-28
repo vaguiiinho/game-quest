@@ -20,9 +20,19 @@ datasource db {
 // Enums
 // ---------------------------------------------------------------------------
 
+/// ADMIN (V1.1, ADR 0008): satisfaz ORGANIZER no papel global; criado/promovido so pelo seed.
 enum UserRole {
+  ADMIN
   ORGANIZER
   PARTICIPANT
+}
+
+/// Status da conta (V1.1, ADR 0007). Checado a cada request (JwtAuthGuard / handshake socket).
+/// Default PENDING_APPROVAL para novos cadastros; linhas pre-existentes migradas como ACTIVE.
+enum UserStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  DEACTIVATED
 }
 
 /// Papel resolvido no contexto de uma temporada (SeasonScopeGuard / GET /seasons/:id).
@@ -118,6 +128,12 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  // V1.1 (migration 20261128000000_v1_1_accounts): existentes = ACTIVE; novos = PENDING_APPROVAL.
+  status            UserStatus @default(PENDING_APPROVAL)
+  statusChangedAt   DateTime?  @map("status_changed_at") @db.Timestamptz(3)
+  statusChangedById String?    @map("status_changed_by_id") @db.Uuid
+  statusChangedBy   User?      @relation("UserStatusChanger", fields: [statusChangedById], references: [id], onDelete: SetNull)
+
   organizedSeasons  Season[]          @relation("SeasonOrganizer")
   memberships       SeasonMember[]
   submissionsSent   Submission[]      @relation("SubmissionAuthor")
@@ -127,7 +143,9 @@ model User {
   ledgerActions     XpLedgerEntry[]   @relation("LedgerActor")
   leaderLogs        WeeklyLeaderLog[] @relation("LeaderUser")
   leaderAssignments WeeklyLeaderLog[] @relation("LeaderAssigner")
+  statusChanges     User[]            @relation("UserStatusChanger")
 
+  @@index([status, createdAt])
   @@map("users")
 }
 

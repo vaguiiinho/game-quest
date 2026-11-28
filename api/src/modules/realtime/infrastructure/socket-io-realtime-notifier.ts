@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type {
+  AccountDeactivatedEvent,
   CardExpiredEvent,
   CardIssuedEvent,
   LeaderboardUpdatedEvent,
@@ -47,6 +48,18 @@ export class SocketIoRealtimeNotifier implements RealtimeNotifier {
 
   leaderChanged(event: LeaderChangedEvent): Promise<void> {
     return this.emit([seasonRoom(event.seasonId)], 'leader:changed', event);
+  }
+
+  accountDeactivated(event: AccountDeactivatedEvent): Promise<void> {
+    const room = userRoom(event.userId);
+    return this.emit([room], 'account:deactivated', event).then(() => {
+      try {
+        // fecha a conexao depois do emit; o engine.io drena o buffer de escrita antes de fechar
+        this.holder.server?.in(room).disconnectSockets(true);
+      } catch (error) {
+        this.logger.error(`Failed to disconnect ${room}: ${(error as Error).message}`);
+      }
+    });
   }
 
   private emit(

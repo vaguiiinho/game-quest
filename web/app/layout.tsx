@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { MotionRoot } from '@/features/motion/MotionRoot';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         >
           Pular para o conteúdo
         </a>
-        {children}
+        <MotionRoot>{children}</MotionRoot>
       </body>
     </html>
   );

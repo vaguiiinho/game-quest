@@ -1,5 +1,6 @@
 import { ConflictError } from '../../../../shared/domain/errors/domain-error';
 import type { Clock } from '../../../../shared/application/ports/clock.port';
+import { AccountStatus } from '../../domain/account-status.vo';
 import { Email } from '../../domain/email.vo';
 import { PersonName } from '../../domain/person-name.vo';
 import { PlainPassword } from '../../domain/plain-password.vo';
@@ -10,7 +11,7 @@ import type { UserRepository } from '../ports/user.repository';
 export type CreateOrganizerInput = { name: string; email: string; password: string };
 export type CreateOrganizerOutput = { userId: string };
 
-/** Uso restrito ao seed/CLI (R1): nao exposto via HTTP. */
+/** Uso restrito a fixtures/testes (V1.1: o seed usa `bootstrap-admin`); cria a conta ACTIVE. */
 export class CreateOrganizerUseCase {
   constructor(
     private readonly users: UserRepository,
@@ -30,6 +31,7 @@ export class CreateOrganizerUseCase {
       email,
       passwordHash: await this.hasher.hash(password),
       role: 'ORGANIZER',
+      status: AccountStatus.active(),
       now: this.clock.now(),
     });
     await this.users.save(user);

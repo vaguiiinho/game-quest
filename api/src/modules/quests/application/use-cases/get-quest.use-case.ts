@@ -49,6 +49,8 @@ export class GetQuestUseCase {
       memberSuspended:
         member.redCardUntil !== null && member.redCardUntil.getTime() > now.getTime(),
       memberIsWeeklyLeader: member.isWeeklyLeader,
+      clanHasLeader:
+        !quest.scope.isClan || (await this.seasons.clanHasLeader(season.id, member.clanId)),
       hasActiveSubmission: active !== null,
     });
     const [mine] = await this.submissions.findMine(

@@ -31,7 +31,8 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
         .post(`/api/quests/${questIds.clan}/submissions`)
         .set(...g.auth(who))
         .send({ evidenceKeys: [] });
-    expect((await submitClan('ana').expect(403)).body.code).toBe('NOT_WEEKLY_LEADER');
+    // setupGame ja designou Ana (Fenix) e Bia (Dragao) antes de ativar (R18')
+    expect((await submitClan('caio').expect(403)).body.code).toBe('NOT_WEEKLY_LEADER');
 
     // organizer designates the 1st-week leader; participants cannot
     await g
@@ -401,7 +402,14 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
         .set(...g.auth(who))
         .send(body);
     const saved = await put('ana', avatar).expect(200);
-    expect(JSON.parse(saved.body.avatarConfigJson)).toEqual(avatar);
+    // CA-V1: a resposta e normalizada com os slots da V1.1
+    expect(JSON.parse(saved.body.avatarConfigJson)).toEqual({
+      ...avatar,
+      face: 'face-01',
+      marking: null,
+      headwear: null,
+      cape: null,
+    });
     expect(
       (
         await g

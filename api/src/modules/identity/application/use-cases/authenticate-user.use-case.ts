@@ -1,4 +1,8 @@
-import { DomainError, UnauthorizedError } from '../../../../shared/domain/errors/domain-error';
+import {
+  DomainError,
+  ForbiddenError,
+  UnauthorizedError,
+} from '../../../../shared/domain/errors/domain-error';
 import { Email } from '../../domain/email.vo';
 import { PasswordHash } from '../../domain/password-hash.vo';
 import type { PasswordHasher } from '../ports/password-hasher.port';
@@ -43,6 +47,14 @@ export class AuthenticateUserUseCase {
       user ? user.passwordHash : DUMMY_HASH,
     );
     if (!user || !matches) throw invalid();
+
+    // D2: so quem tem a senha correta descobre o status da conta
+    if (user.status.value === 'PENDING_APPROVAL') {
+      throw new ForbiddenError('ACCOUNT_PENDING_APPROVAL', 'Account is awaiting approval');
+    }
+    if (user.status.value === 'DEACTIVATED') {
+      throw new ForbiddenError('ACCOUNT_DEACTIVATED', 'Account is deactivated');
+    }
 
     const token = this.tokens.issue({ userId: user.id.value, role: user.role });
     return { ...token, userId: user.id.value, role: user.role };

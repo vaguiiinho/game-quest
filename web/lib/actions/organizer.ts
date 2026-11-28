@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { assignLeaderSchema, clanSchema, enrollSchema, questSchema, seasonSchema } from '@/lib/schemas';
+import type { CrestUploadResponse } from '@/lib/api/types';
+import { assignLeaderSchema, clanSchema, crestUploadSchema, enrollSchema, questSchema, seasonSchema } from '@/lib/schemas';
 import { z } from 'zod';
 import { apiRequest, fail, fromApiResult, parseInput, requireSession, type ActionResult } from './helpers';
 
@@ -53,12 +54,22 @@ export async function saveClanAction(input: unknown): Promise<ActionResult> {
   await requireSession();
   const p = parseInput(clanSchema, input);
   if (!p.ok) return p.result;
-  const { seasonId, clanId, name, colorHex } = p.data;
+  const { seasonId, clanId, name, colorHex, crestKey } = p.data;
+  // `crestKey` ausente = não mexe no brasão; `null` remove (R27).
+  const body = { name, colorHex, ...(crestKey !== undefined ? { crestKey } : {}) };
   const res = clanId
-    ? fromApiResult(await apiRequest<void>(`/clans/${clanId}`, { method: 'PATCH', body: { name, colorHex } }))
-    : fromApiResult(await apiRequest<void>(`/seasons/${seasonId}/clans`, { method: 'POST', body: { name, colorHex } }));
+    ? fromApiResult(await apiRequest<void>(`/clans/${clanId}`, { method: 'PATCH', body }))
+    : fromApiResult(await apiRequest<void>(`/seasons/${seasonId}/clans`, { method: 'POST', body }));
   if (res.ok) revalidatePath(orgPath(seasonId));
   return res.ok ? { ok: true } : res;
+}
+
+export async function requestCrestUploadAction(input: unknown): Promise<ActionResult<CrestUploadResponse>> {
+  await requireSession();
+  const p = parseInput(crestUploadSchema, input);
+  if (!p.ok) return p.result;
+  const { seasonId, ...body } = p.data;
+  return fromApiResult(await apiRequest<CrestUploadResponse>(`/seasons/${seasonId}/crest-uploads`, { method: 'POST', body }));
 }
 
 export async function enrollMemberAction(input: unknown): Promise<ActionResult> {

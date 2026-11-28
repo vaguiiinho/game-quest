@@ -1,7 +1,8 @@
 import { rankAtLeast, type PlayerRank } from '@/lib/rank';
 import type { AvatarConfig } from '@/lib/api/types';
 
-export type AvatarSlot = 'body' | 'hair' | 'outfit' | 'accessory' | 'frame';
+export type AvatarSlot = 'body' | 'hair' | 'face' | 'marking' | 'headwear' | 'cape' | 'outfit' | 'accessory' | 'frame';
+export const OPTIONAL_SLOTS = ['marking', 'headwear', 'cape'] as const;
 export type CatalogEntry = { id: string; slot: AvatarSlot; label: string; requiredRank: PlayerRank };
 
 /** Espelha `api/.../avatar-catalog.ts`; a API é a fonte da verdade do `unlocked`. */
@@ -10,12 +11,37 @@ export const CATALOG: readonly CatalogEntry[] = [
   { id: 'body-02', slot: 'body', label: 'Pele média', requiredRank: 'NOVICE' },
   { id: 'body-03', slot: 'body', label: 'Pele morena', requiredRank: 'NOVICE' },
   { id: 'body-04', slot: 'body', label: 'Pele escura', requiredRank: 'NOVICE' },
+  { id: 'body-05', slot: 'body', label: 'Pele oliva', requiredRank: 'NOVICE' },
+  { id: 'body-06', slot: 'body', label: 'Pele retinta', requiredRank: 'NOVICE' },
   { id: 'hair-01', slot: 'hair', label: 'Curto', requiredRank: 'NOVICE' },
   { id: 'hair-02', slot: 'hair', label: 'Longo', requiredRank: 'NOVICE' },
   { id: 'hair-03', slot: 'hair', label: 'Trançado', requiredRank: 'NOVICE' },
   { id: 'hair-04', slot: 'hair', label: 'Espetado', requiredRank: 'NOVICE' },
   { id: 'hair-05', slot: 'hair', label: 'Coque', requiredRank: 'NOVICE' },
   { id: 'hair-06', slot: 'hair', label: 'Careca', requiredRank: 'NOVICE' },
+  { id: 'hair-07', slot: 'hair', label: 'Rabo de cavalo', requiredRank: 'NOVICE' },
+  { id: 'hair-08', slot: 'hair', label: 'Moicano', requiredRank: 'NOVICE' },
+  { id: 'hair-09', slot: 'hair', label: 'Black power', requiredRank: 'NOVICE' },
+  { id: 'hair-10', slot: 'hair', label: 'Dreads', requiredRank: 'NOVICE' },
+  { id: 'hair-11', slot: 'hair', label: 'Undercut com mecha', requiredRank: 'EXPLORER' },
+  { id: 'face-01', slot: 'face', label: 'Sereno', requiredRank: 'NOVICE' },
+  { id: 'face-02', slot: 'face', label: 'Determinado', requiredRank: 'NOVICE' },
+  { id: 'face-03', slot: 'face', label: 'Sorridente', requiredRank: 'NOVICE' },
+  { id: 'face-04', slot: 'face', label: 'Concentrado', requiredRank: 'NOVICE' },
+  { id: 'face-05', slot: 'face', label: 'Olhar de campeão', requiredRank: 'CHAMPION' },
+  { id: 'mark-freckles', slot: 'marking', label: 'Sardas', requiredRank: 'NOVICE' },
+  { id: 'mark-scar', slot: 'marking', label: 'Cicatriz', requiredRank: 'EXPLORER' },
+  { id: 'mark-war-paint', slot: 'marking', label: 'Pintura de guerra', requiredRank: 'STRATEGIST' },
+  { id: 'mark-rune-glow', slot: 'marking', label: 'Runa brilhante', requiredRank: 'LEGEND' },
+  { id: 'hw-hood', slot: 'headwear', label: 'Capuz', requiredRank: 'NOVICE' },
+  { id: 'hw-bandana', slot: 'headwear', label: 'Bandana', requiredRank: 'NOVICE' },
+  { id: 'hw-ranger-hat', slot: 'headwear', label: 'Chapéu de patrulheiro', requiredRank: 'EXPLORER' },
+  { id: 'hw-circlet', slot: 'headwear', label: 'Diadema', requiredRank: 'STRATEGIST' },
+  { id: 'hw-helm', slot: 'headwear', label: 'Elmo', requiredRank: 'CHAMPION' },
+  { id: 'hw-legend-halo', slot: 'headwear', label: 'Halo lendário', requiredRank: 'LEGEND' },
+  { id: 'cape-traveler', slot: 'cape', label: 'Capa de viagem', requiredRank: 'EXPLORER' },
+  { id: 'cape-royal', slot: 'cape', label: 'Capa real', requiredRank: 'CHAMPION' },
+  { id: 'cape-legend', slot: 'cape', label: 'Capa estelar', requiredRank: 'LEGEND' },
   { id: 'outfit-novice', slot: 'outfit', label: 'Túnica simples', requiredRank: 'NOVICE' },
   { id: 'outfit-explorer', slot: 'outfit', label: 'Túnica de viagem', requiredRank: 'EXPLORER' },
   { id: 'outfit-strategist', slot: 'outfit', label: 'Manto do estrategista', requiredRank: 'STRATEGIST' },
@@ -51,6 +77,10 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   outfit: 'outfit-novice',
   accessories: [],
   frame: 'frame-iron',
+  face: 'face-01',
+  marking: null,
+  headwear: null,
+  cape: null,
 };
 
 export const NEUTRAL_CLAN_COLOR = '#64748B';
@@ -67,6 +97,12 @@ export function isUnlockedFor(entryId: string, rank: PlayerRank): boolean {
 function pick(id: string, slot: AvatarSlot, rank: PlayerRank, fallback: string): string {
   const e = byId.get(id);
   return e && e.slot === slot && rankAtLeast(rank, e.requiredRank) ? id : fallback;
+}
+
+function pickOptional(id: string | null | undefined, slot: AvatarSlot, rank: PlayerRank): string | null {
+  if (!id) return null;
+  const e = byId.get(id);
+  return e && e.slot === slot && rankAtLeast(rank, e.requiredRank) ? id : null;
 }
 
 /** Item desconhecido ou acima da patente cai no fallback, sem lançar (ui-design §5.1). */
@@ -88,6 +124,10 @@ export function sanitizeConfig(config: Partial<AvatarConfig> | null | undefined,
     outfit: pick(c.outfit ?? '', 'outfit', rank, 'outfit-novice'),
     accessories,
     frame: pick(c.frame ?? '', 'frame', rank, FRAME_BY_RANK[rank]),
+    face: pick(c.face ?? '', 'face', rank, 'face-01'),
+    marking: pickOptional(c.marking, 'marking', rank),
+    headwear: pickOptional(c.headwear, 'headwear', rank),
+    cape: pickOptional(c.cape, 'cape', rank),
   };
 }
 
@@ -105,5 +145,5 @@ export function parseAvatarJson(json: string | null | undefined): Partial<Avatar
 export function normalizeSlot(slot: string): AvatarSlot | null {
   const s = slot.toLowerCase();
   if (s === 'accessories') return 'accessory';
-  return (['body', 'hair', 'outfit', 'accessory', 'frame'] as const).find((x) => x === s) ?? null;
+  return (['body', 'hair', 'face', 'marking', 'headwear', 'cape', 'outfit', 'accessory', 'frame'] as const).find((x) => x === s) ?? null;
 }

@@ -1,4 +1,9 @@
-import { ConflictError, NotFoundError } from '../../../../shared/domain/errors/domain-error';
+import type { ObjectStorage } from '../../../../shared/application/ports/object-storage.port';
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../../../shared/domain/errors/domain-error';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import { ClanName } from '../../domain/clan-name.vo';
 import { ColorHex } from '../../domain/color-hex.vo';
@@ -21,6 +26,7 @@ export class UpdateClanUseCase {
   constructor(
     private readonly seasons: SeasonRepository,
     private readonly clans: ClanRepository,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async execute(input: UpdateClanInput): Promise<UpdateClanOutput> {
@@ -43,9 +49,12 @@ export class UpdateClanUseCase {
     }
     if (input.colorHex !== undefined) clan.recolor(ColorHex.create(input.colorHex));
     if (input.crestKey !== undefined) {
-      clan.changeCrest(
-        input.crestKey === null ? null : CrestKey.create(input.crestKey, season.id.value),
-      );
+      const crestKey =
+        input.crestKey === null ? null : CrestKey.create(input.crestKey, season.id.value);
+      if (crestKey && !(await this.storage.exists(crestKey.value))) {
+        throw new ValidationError('The crest was not uploaded', 'CREST_NOT_UPLOADED');
+      }
+      clan.changeCrest(crestKey);
     }
     await this.clans.save(clan);
     return { clanId: clan.id.value };

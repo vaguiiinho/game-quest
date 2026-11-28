@@ -1,4 +1,5 @@
 import { buildGame, type Game, type Player } from '../../../../testing/game-fixture';
+import { CrestKey } from '../../../seasons/domain/crest-key.vo';
 import { SeasonMember } from '../../../seasons/domain/season-member.entity';
 import { XpAwarder } from '../xp-awarder';
 
@@ -267,6 +268,23 @@ describe('AssignWeeklyLeaderUseCase (R18)', () => {
     expect(memberOf(g, g.caio).isWeeklyLeader).toBe(true);
   });
 
+  it('refuses a member whose account is not active (D8, A2)', async () => {
+    const g = await buildGame();
+    const pending = await g.addPlayer('Pendente', g.fenix);
+    const user = g.users.items.get(pending.user.id.value)!;
+    user.deactivate(g.organizer.id, g.clock.now());
+    await expect(assign(g, pending)).rejects.toMatchObject({
+      code: 'USER_NOT_ACTIVE',
+      category: 'VALIDATION',
+    });
+    expect(memberOf(g, pending).isWeeklyLeader).toBe(false);
+    expect(g.logs.items).toHaveLength(0);
+    user.approve(g.organizer.id, g.clock.now());
+    await expect(assign(g, pending)).resolves.toMatchObject({
+      leaderUserId: pending.user.id.value,
+    });
+  });
+
   it('validates scope, membership, suspension and season status', async () => {
     const g = await buildGame();
     const base = {
@@ -497,6 +515,19 @@ describe('RolloverWeekUseCase (R17, CA11)', () => {
     );
   });
 
+  it("only ACTIVE accounts are eligible in the weekly rollover (R17')", async () => {
+    const g = await buildGame();
+    await give(g, g.ana, 50);
+    await give(g, g.caio, 10);
+    g.users.items.get(g.ana.user.id.value)!.deactivate(g.organizer.id, g.clock.now());
+    const out = await g.rollover.execute({ seasonId: g.seasonId });
+    expect(out.leaders.find((l) => l.clanId === g.fenix.id.value)?.userId).toBe(
+      g.caio.user.id.value,
+    );
+    expect(memberOf(g, g.ana).isWeeklyLeader).toBe(false);
+    expect(memberOf(g, g.caio).isWeeklyLeader).toBe(true);
+  });
+
   it('does nothing for non-active seasons and fails for unknown ones', async () => {
     const g = await buildGame();
     g.season.close(g.clock.now());
@@ -542,6 +573,19 @@ describe('GetLeaderboardUseCase', () => {
       rank: 'NOVICE',
       clanId: g.fenix.id.value,
     });
+    expect(board.clans.map((c) => [c.memberCount, c.crestUrl])).toEqual([
+      [2, null],
+      [2, null],
+    ]);
+    const crest = `seasons/${g.seasonId}/crests/${g.newId()}.png`;
+    g.fenix.changeCrest(CrestKey.create(crest, g.seasonId));
+    const withCrest = await g.leaderboard.execute({
+      actorId: g.ana.user.id.value,
+      seasonId: g.seasonId,
+    });
+    expect(withCrest.clans.find((c) => c.name === 'Fênix')?.crestUrl).toBe(
+      `https://storage.test/get/${crest}?expires=600`,
+    );
     const asOrganizer = await g.leaderboard.execute({
       actorId: g.organizer.id.value,
       seasonId: g.seasonId,
@@ -772,9 +816,9 @@ describe('leader changes do not overwrite concurrent card state (lost update)', 
     memberOf(g, g.ana).receiveYellowCard(); // emitido apos o snapshot do rollover
     memberOf(g, g.caio).receiveYellowCard();
     const real = g.members.findBySeason.bind(g.members);
-    jest.spyOn(g.members, 'findBySeason').mockImplementation(async (id) =>
-      (await real(id)).map(staleCopy),
-    );
+    jest
+      .spyOn(g.members, 'findBySeason')
+      .mockImplementation(async (id) => (await real(id)).map(staleCopy));
     const saveSpy = jest.spyOn(g.members, 'save');
     await g.rollover.execute({ seasonId: g.seasonId });
     expect(saveSpy).not.toHaveBeenCalled();
@@ -790,9 +834,9 @@ describe('leader changes do not overwrite concurrent card state (lost update)', 
     memberOf(g, g.ana).receiveYellowCard();
     memberOf(g, g.caio).receiveYellowCard();
     const real = g.members.findBySeason.bind(g.members);
-    jest.spyOn(g.members, 'findBySeason').mockImplementation(async (id) =>
-      (await real(id)).map(staleCopy),
-    );
+    jest
+      .spyOn(g.members, 'findBySeason')
+      .mockImplementation(async (id) => (await real(id)).map(staleCopy));
     await assign(g, g.caio);
     expect(memberOf(g, g.caio).isWeeklyLeader).toBe(true);
     expect(memberOf(g, g.ana).isWeeklyLeader).toBe(false);

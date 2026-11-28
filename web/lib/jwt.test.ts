@@ -12,6 +12,9 @@ describe('decodeJwtClaims', () => {
     expect(decodeJwtClaims(makeToken({ sub: 'u', role: 'PARTICIPANT', exp: 1 }))).toBeNull();
     expect(decodeJwtClaims('abc')).toBeNull();
     expect(decodeJwtClaims(undefined)).toBeNull();
-    expect(decodeJwtClaims(makeToken({ sub: 'u', role: 'ADMIN' }))).toBeNull();
+    expect(decodeJwtClaims(makeToken({ sub: 'u', role: 'ROOT' }))).toBeNull();
+  });
+  it('accepts the ADMIN role (V1.1)', () => {
+    expect(decodeJwtClaims(makeToken({ sub: 'u', role: 'ADMIN' }))).toMatchObject({ sub: 'u', role: 'ADMIN' });
   });
 });

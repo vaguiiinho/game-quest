@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import type { UserRole } from '../../../shared/domain/roles';
+import { isUserRole, type UserRole } from '../../../shared/domain/roles';
 import type {
   AuthenticatedUser,
   TokenVerifier,
@@ -27,8 +27,7 @@ export class JwtTokenService implements TokenIssuer, TokenVerifier {
       const payload = jwt.verify(token, this.secret, { algorithms: ['HS256'] });
       if (typeof payload === 'string') return null;
       const role = payload.role as unknown;
-      if (typeof payload.sub !== 'string' || (role !== 'ORGANIZER' && role !== 'PARTICIPANT'))
-        return null;
+      if (typeof payload.sub !== 'string' || !isUserRole(role)) return null;
       return { userId: payload.sub, role };
     } catch {
       return null;

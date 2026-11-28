@@ -1,5 +1,7 @@
 import 'dotenv/config';
-import { CreateOrganizerUseCase } from './modules/identity/application/use-cases/create-organizer.use-case';
+import { BootstrapAdminUseCase } from './modules/identity/application/use-cases/bootstrap-admin.use-case';
+import { resolveAdminSeedConfig } from './seed-config';
+import { Email } from './modules/identity/domain/email.vo';
 import { RegisterParticipantUseCase } from './modules/identity/application/use-cases/register-participant.use-case';
 import { BcryptPasswordHasher } from './modules/identity/infrastructure/bcrypt-password-hasher';
 import { PrismaUserRepository } from './modules/identity/infrastructure/prisma-user.repository';
@@ -8,8 +10,9 @@ import { PrismaTransactionHost } from './shared/infrastructure/prisma/prisma-tra
 import { SystemClock } from './shared/infrastructure/time/system-clock';
 
 /**
- * Seed idempotente: 1 organizador (R1: so via seed/CLI) + participantes de demonstracao (nao em producao).
- * Credenciais: SEED_ORGANIZER_EMAIL / SEED_ORGANIZER_PASSWORD (ver .env.example).
+ * Seed idempotente: 1 ADMIN (V1.1, D4: so via seed) + participantes de demonstracao ACTIVE (nao em producao).
+ * Credenciais: SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (fallback depreciado: SEED_ORGANIZER_*).
+ * Se o e-mail ja e um ORGANIZER, ele e promovido a ADMIN (mesmo id, senha e temporadas).
  */
 async function main(): Promise<void> {
   const prisma = new PrismaService();
@@ -28,16 +31,19 @@ async function main(): Promise<void> {
   };
 
   try {
-    const organizerEmail = process.env.SEED_ORGANIZER_EMAIL ?? 'organizer@gamequest.local';
-    const organizerPassword = process.env.SEED_ORGANIZER_PASSWORD;
-    if (!organizerPassword) throw new Error('SEED_ORGANIZER_PASSWORD is required');
-    await ensure(`organizer ${organizerEmail}`, () =>
-      new CreateOrganizerUseCase(users, hasher, clock).execute({
-        name: 'Organizador',
-        email: organizerEmail,
-        password: organizerPassword,
-      }),
-    );
+    const adminSeed = resolveAdminSeedConfig(process.env);
+    if (adminSeed.deprecated) {
+      console.warn(
+        'DEPRECATED: SEED_ORGANIZER_* sera removido; use SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD.',
+      );
+    }
+    const admin = await new BootstrapAdminUseCase(users, hasher, clock).execute({
+      name: 'Administrador',
+      email: adminSeed.email,
+      password: adminSeed.password,
+    });
+    if (admin.action === 'CREATED') created.push(`admin ${adminSeed.email}`);
+    if (admin.action === 'PROMOTED') console.log(`admin promoted: ${adminSeed.email}`);
 
     if (process.env.NODE_ENV !== 'production') {
       const demoPassword = process.env.SEED_PARTICIPANT_PASSWORD ?? 'Participant123';
@@ -45,13 +51,16 @@ async function main(): Promise<void> {
         ['Ana Demo', 'ana@gamequest.local'],
         ['Bruno Demo', 'bruno@gamequest.local'],
       ] as const) {
-        await ensure(`participant ${email}`, () =>
-          new RegisterParticipantUseCase(users, hasher, clock).execute({
+        await ensure(`participant ${email}`, async () => {
+          await new RegisterParticipantUseCase(users, hasher, clock).execute({
             name,
             email,
             password: demoPassword,
-          }),
-        );
+          });
+          // A6: os participantes de demonstracao entram ACTIVE (register cria PENDING_APPROVAL)
+          const demo = await users.findByEmail(Email.create(email));
+          if (demo?.ensureActive(clock.now())) await users.save(demo);
+        });
       }
     }
     console.log(

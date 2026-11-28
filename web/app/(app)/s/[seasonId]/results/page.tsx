@@ -1,9 +1,7 @@
 import Link from 'next/link';
-import { RpgAvatar } from '@/features/avatar/RpgAvatar';
-import { parseAvatarJson } from '@/features/avatar/catalog';
+import { HighlightCard } from '@/features/results/HighlightCard';
 import { PodiumCelebration } from '@/features/results/PodiumCelebration';
 import { Podium } from '@/components/hud/Podium';
-import { RankBadge } from '@/components/ui-rpg/RankBadge';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { getSeason, getSeasonResults } from '@/lib/api/reads';
 import { messageForCode } from '@/lib/errors/messages';
@@ -24,33 +22,30 @@ export default async function ResultsPage({ params }: { params: Promise<{ season
       <StateBlock kind="empty" title={code === 'SEASON_NOT_CLOSED' ? messageForCode(code) : messageForCode(code)} action={{ href: `/s/${seasonId}`, label: 'Voltar ao HUD' }} />
     );
   }
+  const card = (h: (typeof data.highlights)[number], i: number) => {
+    const b = BADGES[h.badge] ?? { title: h.badge, unit: '' };
+    return <HighlightCard key={`${h.badge}-${h.userId}`} title={b.title} unit={b.unit} highlight={h} delay={1.5 + i * 0.15} />;
+  };
+  const side = (badges: string[]) => data.highlights.filter((h) => badges.includes(h.badge));
+  const rest = data.highlights.filter((h) => !['MVP', 'SPRINTER', 'VELOCISTA'].includes(h.badge));
   return (
-    <div className="space-y-10">
+    <div className="ornament-corners space-y-10 rounded-lg bg-ink-950 p-6">
       <PodiumCelebration seasonId={seasonId} colors={data.podium.map((p) => p.colorHex)} />
-      <header className="text-center">
-        <h1 className="font-display text-4xl font-bold text-amber-300">Fim da temporada</h1>
-        <p className="mt-1 text-slate-300">{season.name}</p>
+      <header className="panel-rpg-title text-center">
+        <h1 className="font-display text-4xl font-bold text-gold-300">Fim da temporada</h1>
+        <p className="mb-2 mt-1 text-slate-300">{season.name}</p>
       </header>
-      <Podium entries={data.podium} />
+      <div className="grid items-end gap-6 lg:grid-cols-[1fr_2fr_1fr]">
+        <div className="space-y-4 lg:order-1 order-2">{side(['MVP']).map((h, i) => card(h, i))}</div>
+        <div className="order-1 lg:order-2"><Podium entries={data.podium} /></div>
+        <div className="space-y-4 order-3">{side(['SPRINTER', 'VELOCISTA']).map((h, i) => card(h, i + 1))}</div>
+      </div>
       <section aria-labelledby="destaques">
-        <h2 id="destaques" className="mb-4 text-center font-display text-xl">Destaques</h2>
+        <h2 id="destaques" className="sr-only">Destaques</h2>
         {data.highlights.length === 0 ? (
           <p className="text-center text-slate-400">Ninguém se qualificou para destaques individuais.</p>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-3">
-            {data.highlights.map((h) => {
-              const b = BADGES[h.badge] ?? { title: h.badge, unit: '' };
-              return (
-                <li key={`${h.badge}-${h.userId}`} className="flex flex-col items-center gap-2 rounded-md border-2 border-slate-600 bg-slate-900 p-4 text-center">
-                  <h3 className="font-display text-amber-300">{b.title}</h3>
-                  <RpgAvatar config={parseAvatarJson(h.avatarConfigJson)} rank={h.rank} size={96} idPrefix={`hl-${h.badge}`} title={`Avatar de ${h.name}`} />
-                  <p className="font-semibold">{h.name}</p>
-                  <RankBadge rank={h.rank} />
-                  <p className="font-mono tabular-nums">{h.value} {b.unit}</p>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="mx-auto max-w-sm space-y-4">{rest.map((h, i) => card(h, i + 2))}</div>
         )}
       </section>
       <p className="text-center"><Link href={`/s/${seasonId}/ledger`} className="text-indigo-400 hover:underline">Ver extrato de XP</Link></p>

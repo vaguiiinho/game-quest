@@ -29,7 +29,8 @@ import {
   submitQuestAction,
 } from './gameplay';
 import { fromApiResult, formToObject } from './helpers';
-import { createSeasonAction, seasonLifecycleAction } from './organizer';
+import { approveUserAction, changeUserRoleAction, deactivateUserAction } from './admin';
+import { createSeasonAction, requestCrestUploadAction, saveClanAction, seasonLifecycleAction } from './organizer';
 
 const uuid = '6f1c7a3e-2b4d-4c8e-9a1f-0e2d3c4b5a69';
 
@@ -75,12 +76,28 @@ describe('auth actions', () => {
     expect(h.setSession).not.toHaveBeenCalled();
   });
 
-  it('loginAction sets the session and redirects by role', async () => {
-    h.apiRequest.mockResolvedValue({ ok: true, status: 200, data: { accessToken: 't', expiresIn: 60, role: 'ORGANIZER' } });
-    await expect(loginAction(null, form({ email: 'a@b.com', password: 'Senha123!' }))).rejects.toThrow('REDIRECT:/organizer/seasons');
+  it('loginAction sets the session and always redirects to /home (role comes from /me)', async () => {
+    for (const role of ['ORGANIZER', 'PARTICIPANT', 'ADMIN']) {
+      h.apiRequest.mockResolvedValue({ ok: true, status: 200, data: { accessToken: 't', expiresIn: 60, role } });
+      await expect(loginAction(null, form({ email: 'a@b.com', password: 'Senha123!' }))).rejects.toThrow('REDIRECT:/home');
+    }
     expect(h.setSession).toHaveBeenCalledWith('t', 60);
-    h.apiRequest.mockResolvedValue({ ok: true, status: 200, data: { accessToken: 't', expiresIn: 60, role: 'PARTICIPANT' } });
-    await expect(loginAction(null, form({ email: 'a@b.com', password: 'Senha123!' }))).rejects.toThrow('REDIRECT:/seasons');
+  });
+
+  it('loginAction surfaces pending and deactivated accounts without a session', async () => {
+    h.apiRequest.mockResolvedValue({ ok: false, status: 403, code: 'ACCOUNT_PENDING_APPROVAL' });
+    expect(await loginAction(null, form({ email: 'a@b.com', password: 'Senha123!' }))).toMatchObject({ ok: false, code: 'ACCOUNT_PENDING_APPROVAL' });
+    h.apiRequest.mockResolvedValue({ ok: false, status: 403, code: 'ACCOUNT_DEACTIVATED' });
+    expect(await loginAction(null, form({ email: 'a@b.com', password: 'Senha123!' }))).toMatchObject({ ok: false, code: 'ACCOUNT_DEACTIVATED' });
+    expect(h.setSession).not.toHaveBeenCalled();
+  });
+
+  it('registerAction returns ok without logging in (account is pending)', async () => {
+    h.apiRequest.mockResolvedValue({ ok: true, status: 201, data: { status: 'PENDING_APPROVAL' } });
+    const r = await registerAction(null, form({ name: 'Ana', email: 'a@b.com', password: 'Senha1234' }));
+    expect(r).toEqual({ ok: true });
+    expect(h.apiRequest).toHaveBeenCalledTimes(1);
+    expect(h.setSession).not.toHaveBeenCalled();
   });
 
   it('registerAction validates input and surfaces conflicts', async () => {
@@ -171,5 +188,61 @@ describe('organizer actions', () => {
     const r = await seasonLifecycleAction({ seasonId: 's1', action: 'activate' });
     expect(r).toMatchObject({ ok: false, code: 'SEASON_NEEDS_TWO_CLANS' });
     expect(h.apiRequest.mock.calls[0]![0]).toBe('/seasons/s1/activate');
+  });
+});
+
+describe('admin actions', () => {
+  const asAdmin = () => h.apiRequest.mockImplementation(async (path: string) => (path === '/me' ? { ok: true, status: 200, data: { role: 'ADMIN' } } : { ok: true, status: 200, data: { userId: 'u1', status: 'ACTIVE' } }));
+
+  it('validate input before anything else', async () => {
+    expect((await approveUserAction({})).code).toBe('VALIDATION_ERROR');
+    expect((await changeUserRoleAction({ userId: 'u1', role: 'ADMIN' })).code).toBe('VALIDATION_ERROR');
+    expect(h.apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuse non-admins on the server without calling the mutation', async () => {
+    h.apiRequest.mockResolvedValue({ ok: true, status: 200, data: { role: 'ORGANIZER' } });
+    expect(await approveUserAction({ userId: 'u1' })).toMatchObject({ ok: false, code: 'FORBIDDEN_ROLE' });
+    expect(h.apiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('call the API as admin and revalidate the users page', async () => {
+    asAdmin();
+    expect((await approveUserAction({ userId: 'u1' })).ok).toBe(true);
+    expect(h.apiRequest).toHaveBeenCalledWith('/admin/users/u1/approve', { method: 'POST' });
+    expect((await deactivateUserAction({ userId: 'u1' })).ok).toBe(true);
+    expect((await changeUserRoleAction({ userId: 'u1', role: 'ORGANIZER' })).ok).toBe(true);
+    expect(h.apiRequest).toHaveBeenCalledWith('/admin/users/u1/role', { method: 'PATCH', body: { role: 'ORGANIZER' } });
+    expect(h.revalidatePath).toHaveBeenCalledWith('/admin/users');
+  });
+
+  it('propagate domain errors', async () => {
+    h.apiRequest.mockImplementation(async (path: string) => (path === '/me' ? { ok: true, status: 200, data: { role: 'ADMIN' } } : { ok: false, status: 409, code: 'USER_OWNS_OPEN_SEASONS' }));
+    expect(await deactivateUserAction({ userId: 'u1' })).toMatchObject({ ok: false, code: 'USER_OWNS_OPEN_SEASONS' });
+  });
+});
+
+describe('crest and clan actions', () => {
+  it('requestCrestUploadAction validates type and the 2 MB limit locally', async () => {
+    expect((await requestCrestUploadAction({ seasonId: 's1', contentType: 'image/gif', size: 10 })).code).toBe('VALIDATION_ERROR');
+    expect((await requestCrestUploadAction({ seasonId: 's1', contentType: 'image/png', size: 2 * 1024 * 1024 + 1 })).code).toBe('VALIDATION_ERROR');
+    expect(h.apiRequest).not.toHaveBeenCalled();
+    h.apiRequest.mockResolvedValue({ ok: true, status: 201, data: { uploadUrl: 'u', objectKey: 'k', expiresAt: 'x' } });
+    expect((await requestCrestUploadAction({ seasonId: 's1', contentType: 'image/webp', size: 100 })).ok).toBe(true);
+    expect(h.apiRequest.mock.calls[0]![0]).toBe('/seasons/s1/crest-uploads');
+  });
+
+  it('saveClanAction only sends crestKey when provided (null removes)', async () => {
+    h.apiRequest.mockResolvedValue({ ok: true, status: 200, data: undefined });
+    await saveClanAction({ seasonId: 's1', clanId: 'c1', name: 'Fênix', colorHex: '#FF0000' });
+    expect(h.apiRequest.mock.calls[0]![1].body).toEqual({ name: 'Fênix', colorHex: '#FF0000' });
+    await saveClanAction({ seasonId: 's1', clanId: 'c1', name: 'Fênix', colorHex: '#FF0000', crestKey: null });
+    expect(h.apiRequest.mock.calls[1]![1].body).toEqual({ name: 'Fênix', colorHex: '#FF0000', crestKey: null });
+  });
+
+  it('forwards error details (CLAN_WITHOUT_LEADER clanIds) from activation', async () => {
+    h.apiRequest.mockResolvedValue({ ok: false, status: 409, code: 'CLAN_WITHOUT_LEADER', details: { clanIds: ['c1'] } });
+    const r = await seasonLifecycleAction({ seasonId: 's1', action: 'activate' });
+    expect(r).toMatchObject({ ok: false, code: 'CLAN_WITHOUT_LEADER', details: { clanIds: ['c1'] } });
   });
 });

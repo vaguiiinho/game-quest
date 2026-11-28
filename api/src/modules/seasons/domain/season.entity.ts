@@ -6,7 +6,7 @@ import { SeasonName } from './season-name.vo';
 import { SeasonRules } from './season-rules.vo';
 
 export type SeasonStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED';
-export type ClanSummary = { clanId: string; memberCount: number };
+export type ClanSummary = { clanId: string; memberCount: number; hasLeader: boolean };
 
 type SeasonProps = {
   organizerId: UniqueEntityId;
@@ -98,7 +98,7 @@ export class Season extends Entity<SeasonProps> {
     this.props.rules = rules;
   }
 
-  /** R3: >= 2 cla, cada um com >= 1 membro. */
+  /** R3/R18': >= 2 cla, cada um com >= 1 membro e lider semanal vigente. */
   activate(clans: readonly ClanSummary[], now: Date): void {
     if (this.props.status !== 'DRAFT') {
       throw new ConflictError(
@@ -116,6 +116,12 @@ export class Season extends Entity<SeasonProps> {
     if (empty.length > 0) {
       throw new ConflictError('CLAN_WITHOUT_MEMBERS', 'Every clan needs at least 1 member', {
         clanIds: empty.map((c) => c.clanId),
+      });
+    }
+    const leaderless = clans.filter((c) => !c.hasLeader);
+    if (leaderless.length > 0) {
+      throw new ConflictError('CLAN_WITHOUT_LEADER', 'Every clan needs a leader to be activated', {
+        clanIds: leaderless.map((c) => c.clanId),
       });
     }
     this.props.status = 'ACTIVE';

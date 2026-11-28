@@ -11,6 +11,11 @@ export type UpdateAvatarInput = {
   outfit: string;
   accessories: string[];
   frame: string;
+  /** Ausentes = default (R28). */
+  face?: string;
+  marking?: string | null;
+  headwear?: string | null;
+  cape?: string | null;
 };
 export type UpdateAvatarOutput = { avatarConfigJson: string };
 
@@ -28,6 +33,10 @@ export class UpdateAvatarUseCase {
         outfit: input.outfit,
         accessories: input.accessories,
         frame: input.frame,
+        face: input.face,
+        marking: input.marking,
+        headwear: input.headwear,
+        cape: input.cape,
       },
       user.rank,
     );

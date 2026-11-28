@@ -52,7 +52,7 @@ export function CardDialog({ seasonId, memberId, memberName, type, disabled }: P
       <button type="button" disabled={disabled} className={isRed ? btnDanger : btnGhost} onClick={() => { setOpenedAt(Date.now()); setOpen(true); }}>
         {isRed ? 'Cartão vermelho' : 'Cartão amarelo'}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`${isRed ? 'Cartão vermelho' : 'Cartão amarelo'}: ${memberName}`}>
+      <Modal open={open} onClose={() => setOpen(false)} title={`${isRed ? 'Cartão vermelho' : 'Cartão amarelo'}: ${memberName}`} tilt>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field id={`card-reason-${type}`} label="Motivo (10 a 500 caracteres)" error={errors.reason} help={`${reason.length}/500`}>
             {(p) => <textarea {...p} rows={3} maxLength={500} className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} />}

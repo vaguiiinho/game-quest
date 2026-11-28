@@ -1,5 +1,6 @@
 import type { Clock } from '../../../../shared/application/ports/clock.port';
 import { ForbiddenError } from '../../../../shared/domain/errors/domain-error';
+import { canOrganize } from '../../../../shared/domain/roles';
 import { parseIsoDate } from '../../../../shared/domain/parse-iso-date';
 import { DateRange } from '../../../../shared/domain/value-objects/date-range.vo';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
@@ -26,7 +27,7 @@ export class CreateSeasonUseCase {
 
   async execute(input: CreateSeasonInput): Promise<CreateSeasonOutput> {
     const actor = await this.users.findById(input.actorId);
-    if (actor?.role !== 'ORGANIZER') {
+    if (!actor || !canOrganize(actor.role)) {
       throw new ForbiddenError('FORBIDDEN_ROLE', 'Only organizers can create seasons');
     }
     const season = Season.create({

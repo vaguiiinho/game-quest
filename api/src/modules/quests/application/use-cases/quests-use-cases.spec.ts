@@ -514,6 +514,21 @@ describe('SubmitClanQuestUseCase (R13)', () => {
     ).resolves.toMatchObject({ status: 'PENDING' });
   });
 
+  it('clan without a leader => 403 CLAN_WITHOUT_LEADER (R13p); with a leader the rest is NOT_WEEKLY_LEADER', async () => {
+    const f = buildQuestsFixture();
+    const questId = await f.newQuest({ scope: 'CLAN_COLLECTIVE' });
+    await expect(
+      f.submitClan.execute({ actorId: f.bia.userId, questId, evidenceKeys: [] }),
+    ).rejects.toMatchObject({ code: 'CLAN_WITHOUT_LEADER', category: 'FORBIDDEN' });
+    expect(await f.getQuest.execute({ actorId: f.bia.userId, questId })).toMatchObject({
+      canSubmit: false,
+      blockReason: 'CLAN_WITHOUT_LEADER',
+    });
+    await expect(
+      f.submitClan.execute({ actorId: f.caio.userId, questId, evidenceKeys: [] }),
+    ).rejects.toMatchObject({ code: 'NOT_WEEKLY_LEADER' });
+  });
+
   it('a suspended leader is blocked, and individual quests are rejected', async () => {
     const f = buildQuestsFixture();
     const questId = await f.newQuest({ scope: 'CLAN_COLLECTIVE' });

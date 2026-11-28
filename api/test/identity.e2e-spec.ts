@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { CreateOrganizerUseCase } from '../src/modules/identity/application/use-cases/create-organizer.use-case';
-import { createTestApp, type TestApp } from './support/create-test-app';
+import { activateAllUsers, createTestApp, type TestApp } from './support/create-test-app';
 
 describe('identity (e2e)', () => {
   let t: TestApp;
@@ -21,7 +21,12 @@ describe('identity (e2e)', () => {
       .post('/api/auth/register')
       .send({ name: 'Ana', email: 'Ana@x.com', password: 'Senha1234' })
       .expect(201);
-    expect(res.body).toMatchObject({ name: 'Ana', email: 'ana@x.com', role: 'PARTICIPANT' });
+    expect(res.body).toMatchObject({
+      name: 'Ana',
+      email: 'ana@x.com',
+      role: 'PARTICIPANT',
+      status: 'PENDING_APPROVAL',
+    });
     expect(JSON.stringify(res.body)).not.toMatch(/hash|Senha1234/i);
   });
 
@@ -44,6 +49,7 @@ describe('identity (e2e)', () => {
   });
 
   it('POST /api/auth/login -> 200 with a JWT; 401 INVALID_CREDENTIALS generic; 400 on bad body', async () => {
+    activateAllUsers(t); // V1.1: o cadastro nasce pendente (ver accounts.e2e-spec.ts)
     const ok = await http()
       .post('/api/auth/login')
       .send({ email: 'ana@x.com', password: 'Senha1234' })
@@ -79,6 +85,7 @@ describe('identity (e2e)', () => {
       name: 'Ana',
       email: 'ana@x.com',
       role: 'PARTICIPANT',
+      status: 'ACTIVE',
       historicalXp: 0,
       rank: 'NOVICE',
       nextRankXp: 1000,

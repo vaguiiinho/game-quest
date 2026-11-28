@@ -23,7 +23,10 @@ x-api-env: &api-env
   # Presigned URLs saem com este host; o Nginx encaminha /<bucket>/ para o MinIO.
   S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?defina S3_PUBLIC_ENDPOINT no .env}
   S3_FORCE_PATH_STYLE: "true"
-  # Usadas apenas por `docker compose exec api node dist/seed.js` (organizer inicial).
+  # Usadas apenas por `docker compose exec api node dist/seed.js` (admin inicial).
+  SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+  # DEPRECADO: fallback por 1 release.
   SEED_ORGANIZER_EMAIL: ${SEED_ORGANIZER_EMAIL:-}
   SEED_ORGANIZER_PASSWORD: ${SEED_ORGANIZER_PASSWORD:-}
 

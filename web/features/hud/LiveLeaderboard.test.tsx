@@ -17,8 +17,8 @@ class FakeSocket implements SeasonSocket {
 
 const initial: Leaderboard = {
   clans: [
-    { clanId: 'c1', name: 'Fênix', colorHex: '#FF0000', totalXp: 100, position: 1 },
-    { clanId: 'c2', name: 'Dragão', colorHex: '#00FF00', totalXp: 80, position: 2 },
+    { clanId: 'c1', name: 'Fênix', colorHex: '#FF0000', crestUrl: null, memberCount: 1, totalXp: 100, position: 1 },
+    { clanId: 'c2', name: 'Dragão', colorHex: '#00FF00', crestUrl: null, memberCount: 1, totalXp: 80, position: 2 },
   ],
   members: [
     { memberId: 'm1', userId: 'u1', name: 'Ana', clanId: 'c1', seasonXp: 50, rank: 'NOVICE', isWeeklyLeader: false, position: 1 },
@@ -74,5 +74,21 @@ describe('LiveLeaderboard', () => {
     act(() => socket.emit('xp:awarded', { seasonId: 's1', type: 'SUBMISSION_APPROVED', amount: 30, memberId: 'm1', userId: 'u1', clanId: 'c1', referenceId: 'x' }));
     expect(screen.queryByText('+30 XP')).toBeNull();
     expect(socket.count('leaderboard:updated')).toBe(1);
+  });
+
+  it('shows the position arrow for 2s, TOP tag and member count', () => {
+    vi.useFakeTimers();
+    try {
+      const socket = setup();
+      expect(within(screen.getByTestId('clan-c1')).getByText('TOP')).toBeInTheDocument();
+      expect(within(screen.getByTestId('clan-c1')).getByText('1 jogador')).toBeInTheDocument();
+      act(() => socket.emit('leaderboard:updated', { seasonId: 's1', clans: [{ clanId: 'c2', totalXp: 150 }], members: [] }));
+      expect(within(screen.getByTestId('clan-c2')).getByTestId('move-arrow')).toHaveTextContent('↑');
+      expect(within(screen.getByTestId('clan-c1')).getByTestId('move-arrow')).toHaveTextContent('↓');
+      act(() => { vi.advanceTimersByTime(2100); });
+      expect(screen.queryAllByTestId('move-arrow')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

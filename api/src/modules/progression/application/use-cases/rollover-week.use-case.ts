@@ -7,6 +7,7 @@ import { NotFoundError } from '../../../../shared/domain/errors/domain-error';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { ClanRepository } from '../../../seasons/application/ports/clan.repository';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
+import type { UserDirectory } from '../../../seasons/application/ports/user-directory.port';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
 import { WeekStart } from '../../../seasons/domain/week-start.vo';
 import { electWeeklyLeader } from '../../domain/weekly-leader-election';
@@ -29,6 +30,7 @@ export class RolloverWeekUseCase {
     private readonly seasons: SeasonRepository,
     private readonly clans: ClanRepository,
     private readonly members: SeasonMemberRepository,
+    private readonly users: UserDirectory,
     private readonly logs: WeeklyLeaderLogRepository,
     private readonly counters: XpCounterRepository,
     private readonly calendar: WeekCalendar,
@@ -48,6 +50,12 @@ export class RolloverWeekUseCase {
     const leaders = await this.uow.run(async () => {
       const clans = await this.clans.findBySeason(seasonId);
       const all = await this.members.findBySeason(seasonId);
+      // R17': so contas ACTIVE sao elegiveis
+      const activeUserIds = new Set(
+        (await this.users.findManyByIds(all.map((m) => m.userId.value)))
+          .filter((u) => u.status === 'ACTIVE')
+          .map((u) => u.id),
+      );
       const out: RolloverWeekOutput['leaders'] = [];
 
       for (const clan of clans) {
@@ -55,7 +63,7 @@ export class RolloverWeekUseCase {
         const current = mine.find((m) => m.isWeeklyLeader) ?? null;
         const elected = electWeeklyLeader(
           mine
-            .filter((m) => !m.isSuspended(now))
+            .filter((m) => !m.isSuspended(now) && activeUserIds.has(m.userId.value))
             .map((m) => ({
               memberId: m.id.value,
               weeklyXp: m.weeklyXp,

@@ -4,7 +4,11 @@ import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import { CreateClanOutput, CreateClanUseCase } from '../application/use-cases/create-clan.use-case';
 import { UpdateClanOutput, UpdateClanUseCase } from '../application/use-cases/update-clan.use-case';
-import { CreateClanDto, UpdateClanDto } from './seasons.dto';
+import {
+  RequestCrestUploadOutput,
+  RequestCrestUploadUseCase,
+} from '../application/use-cases/request-crest-upload.use-case';
+import { CreateClanDto, CrestUploadDto, UpdateClanDto } from './seasons.dto';
 
 @Controller()
 @Roles('ORGANIZER')
@@ -12,6 +16,7 @@ export class ClansController {
   constructor(
     private readonly createClan: CreateClanUseCase,
     private readonly updateClan: UpdateClanUseCase,
+    private readonly requestCrestUpload: RequestCrestUploadUseCase,
   ) {}
 
   @Post('seasons/:seasonId/clans')
@@ -22,6 +27,16 @@ export class ClansController {
     @Body() body: CreateClanDto,
   ): Promise<CreateClanOutput> {
     return this.createClan.execute({ ...body, actorId: user.userId, seasonId });
+  }
+
+  @Post('seasons/:seasonId/crest-uploads')
+  @UseGuards(SeasonScopeGuard)
+  crestUpload(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('seasonId', ParseUUIDPipe) seasonId: string,
+    @Body() body: CrestUploadDto,
+  ): Promise<RequestCrestUploadOutput> {
+    return this.requestCrestUpload.execute({ ...body, actorId: user.userId, seasonId });
   }
 
   @Patch('clans/:clanId')

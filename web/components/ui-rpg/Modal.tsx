@@ -1,10 +1,12 @@
 'use client';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
-type Props = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean };
+type Props = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; /** A22: abre girando -6° -> 0° (CardDialog). */ tilt?: boolean };
 
 /** Diálogo acessível mínimo: role=dialog, Esc fecha, foco inicial e retorno ao gatilho, trap de Tab. */
-export function Modal({ open, onClose, title, children, wide = false }: Props) {
+export function Modal({ open, onClose, title, children, wide = false, tilt = false }: Props) {
+  const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -47,8 +49,11 @@ export function Modal({ open, onClose, title, children, wide = false }: Props) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
-      <div
+      <motion.div
         ref={ref}
+        initial={tilt && !reduce ? { rotate: -6, opacity: 0 } : false}
+        animate={{ rotate: 0, opacity: 1 }}
+        transition={{ duration: 0.15 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -64,7 +69,7 @@ export function Modal({ open, onClose, title, children, wide = false }: Props) {
           </button>
         </div>
         {children}
-      </div>
+      </motion.div>
     </div>
   );
 }

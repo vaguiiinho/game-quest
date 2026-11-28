@@ -8,15 +8,20 @@ import { useToast } from '@/components/ui-rpg/Toast';
 import { btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui-rpg/styles';
 import { useRunAction } from './useRunAction';
 
-export function SeasonLifecycleButtons({ seasonId, seasonName, status, canActivate }: { seasonId: string; seasonName: string; status: SeasonStatus; canActivate: boolean }) {
+export function SeasonLifecycleButtons({ seasonId, seasonName, status, canActivate, missing = [], clanNames = {} }: { seasonId: string; seasonName: string; status: SeasonStatus; canActivate: boolean; missing?: string[]; clanNames?: Record<string, string> }) {
   const [mode, setMode] = useState<'activate' | 'close' | null>(null);
   const [typed, setTyped] = useState('');
-  const { run, pending, formError } = useRunAction();
+  const { run, pending, formError, errorCode, details } = useRunAction();
   const toast = useToast();
   const close = () => { setMode(null); setTyped(''); };
   return (
     <div className="flex flex-wrap gap-3">
-      {status === 'DRAFT' ? <button type="button" className={btnPrimary} disabled={!canActivate} onClick={() => setMode('activate')}>Ativar temporada</button> : null}
+      {status === 'DRAFT' ? (
+        <>
+          <button type="button" className={btnPrimary} disabled={!canActivate} aria-describedby={!canActivate ? 'activate-missing' : undefined} onClick={() => setMode('activate')}>Ativar temporada</button>
+          {!canActivate && missing.length ? <p id="activate-missing" className="basis-full text-sm text-amber-200">Faltam: {missing.join('; ')}.</p> : null}
+        </>
+      ) : null}
       {status === 'ACTIVE' ? <button type="button" className={btnDanger} onClick={() => setMode('close')}>Encerrar temporada</button> : null}
       <Modal open={mode != null} onClose={close} title={mode === 'activate' ? 'Ativar temporada' : 'Encerrar temporada'}>
         {mode === 'activate' ? <p className="text-sm">A ativação inicia submissões e a virada semanal. O líder da primeira semana deve ser designado manualmente.</p> : null}
@@ -26,7 +31,15 @@ export function SeasonLifecycleButtons({ seasonId, seasonName, status, canActiva
             <Field id="confirm-name" label={`Digite "${seasonName}" para confirmar`}>{(p) => <input {...p} className={inputCls} value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field>
           </div>
         ) : null}
-        {formError ? <div className="mt-3"><Alert>{formError}</Alert></div> : null}
+        {formError ? (
+          <div className="mt-3">
+            <Alert>
+              {errorCode === 'CLAN_WITHOUT_LEADER'
+                ? `Defina o líder de: ${((details as { clanIds?: string[] } | null)?.clanIds ?? []).map((id) => clanNames[id] ?? id).join(', ') || 'todos os clãs'}.`
+                : formError}
+            </Alert>
+          </div>
+        ) : null}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={close}>Cancelar</button>
           <button

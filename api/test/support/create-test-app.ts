@@ -2,6 +2,11 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AuthThrottlerGuard } from '../../src/modules/identity/presentation/auth-throttler.guard';
 import { AppModule } from '../../src/app.module';
+import { ACCOUNT_ACCESS } from '../../src/shared/application/ports/account-access.port';
+import { ACCOUNT_MEMBERSHIP_GATEWAY } from '../../src/modules/identity/application/ports/account-membership.gateway';
+import { RepositoryAccountAccess } from '../../src/modules/identity/infrastructure/in-memory/in-memory-account-access';
+import { InMemoryAccountMembershipGateway } from '../../src/modules/identity/infrastructure/in-memory/in-memory-account-membership.gateway';
+import { DateFnsWeekCalendar } from '../../src/shared/infrastructure/time/date-fns-week-calendar';
 import { PASSWORD_HASHER } from '../../src/modules/identity/application/ports/password-hasher.port';
 import { USER_REPOSITORY } from '../../src/modules/identity/application/ports/user.repository';
 import { FakePasswordHasher } from '../../src/modules/identity/infrastructure/in-memory/fake-auth';
@@ -114,6 +119,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(new FakePasswordHasher())
     .overrideProvider(USER_REPOSITORY)
     .useValue(users)
+    .overrideProvider(ACCOUNT_ACCESS)
+    .useValue(new RepositoryAccountAccess(users))
+    .overrideProvider(ACCOUNT_MEMBERSHIP_GATEWAY)
+    .useValue(new InMemoryAccountMembershipGateway(seasons, members, new DateFnsWeekCalendar()))
     .overrideProvider(SEASON_REPOSITORY)
     .useValue(seasons)
     .overrideProvider(CLAN_REPOSITORY)
@@ -138,8 +147,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(logs)
     .overrideProvider(CLAN_QUEST_BONUS_REPOSITORY)
     .useValue(bonuses);
-  if (!options.realThrottler) builder.overrideGuard(AuthThrottlerGuard).useValue({ canActivate: () => true });
-    
+  if (!options.realThrottler)
+    builder.overrideGuard(AuthThrottlerGuard).useValue({ canActivate: () => true });
+
   if (!options.realRealtime) builder.overrideProvider(REALTIME_NOTIFIER).useValue(notifier);
   const moduleRef = await builder.compile();
 
@@ -162,4 +172,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     bonuses,
     notifier,
   };
+}
+
+/** V1.1: cadastros nascem PENDING_APPROVAL; atalho de teste que ativa todas as contas em memoria. */
+export function activateAllUsers(t: Pick<TestApp, 'users' | 'clock'>): void {
+  for (const user of t.users.items.values()) user.ensureActive(t.clock.now());
 }

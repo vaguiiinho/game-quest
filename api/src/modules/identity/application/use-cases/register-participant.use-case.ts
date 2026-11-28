@@ -1,5 +1,6 @@
 import { ConflictError } from '../../../../shared/domain/errors/domain-error';
 import type { Clock } from '../../../../shared/application/ports/clock.port';
+import { AccountStatus } from '../../domain/account-status.vo';
 import { Email } from '../../domain/email.vo';
 import { PersonName } from '../../domain/person-name.vo';
 import { PlainPassword } from '../../domain/plain-password.vo';
@@ -13,6 +14,7 @@ export type RegisterParticipantOutput = {
   name: string;
   email: string;
   role: string;
+  status: string;
 };
 
 export class RegisterParticipantUseCase {
@@ -34,6 +36,7 @@ export class RegisterParticipantUseCase {
       email,
       passwordHash: await this.hasher.hash(password),
       role: 'PARTICIPANT',
+      status: AccountStatus.pending(),
       now: this.clock.now(),
     });
     await this.users.save(user);
@@ -42,6 +45,7 @@ export class RegisterParticipantUseCase {
       name: user.name.value,
       email: user.email.value,
       role: user.role,
+      status: user.status.value,
     };
   }
 }

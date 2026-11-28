@@ -1,4 +1,5 @@
 import type {
+  AccountDeactivatedEvent,
   CardExpiredEvent,
   CardIssuedEvent,
   LeaderboardUpdatedEvent,
@@ -14,7 +15,8 @@ type Recorded =
   | { name: 'rankPromoted'; event: RankPromotedEvent }
   | { name: 'cardIssued'; event: CardIssuedEvent }
   | { name: 'cardExpired'; event: CardExpiredEvent }
-  | { name: 'leaderChanged'; event: LeaderChangedEvent };
+  | { name: 'leaderChanged'; event: LeaderChangedEvent }
+  | { name: 'accountDeactivated'; event: AccountDeactivatedEvent };
 
 /** RealtimeNotifier de teste: grava os eventos emitidos em ordem. */
 export class RecordingRealtimeNotifier implements RealtimeNotifier {
@@ -37,6 +39,10 @@ export class RecordingRealtimeNotifier implements RealtimeNotifier {
   }
   leaderChanged(event: LeaderChangedEvent): Promise<void> {
     return this.record({ name: 'leaderChanged', event });
+  }
+
+  accountDeactivated(event: AccountDeactivatedEvent): Promise<void> {
+    return this.record({ name: 'accountDeactivated', event });
   }
 
   names(): Recorded['name'][] {

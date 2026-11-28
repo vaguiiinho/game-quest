@@ -37,6 +37,7 @@ import { GetSeasonResultsUseCase } from './application/use-cases/get-season-resu
 import { GetSeasonUseCase } from './application/use-cases/get-season.use-case';
 import { ListMembersUseCase } from './application/use-cases/list-members.use-case';
 import { ListSeasonsUseCase } from './application/use-cases/list-seasons.use-case';
+import { RequestCrestUploadUseCase } from './application/use-cases/request-crest-upload.use-case';
 import { RemoveMemberUseCase } from './application/use-cases/remove-member.use-case';
 import { UpdateClanUseCase } from './application/use-cases/update-clan.use-case';
 import { UpdateSeasonUseCase } from './application/use-cases/update-season.use-case';
@@ -121,9 +122,13 @@ import { SeasonsController } from './presentation/seasons.controller';
     },
     {
       provide: ListSeasonsUseCase,
-      useFactory: (s: SeasonRepository, m: SeasonMemberRepository, u: UserDirectory) =>
-        new ListSeasonsUseCase(s, m, u),
-      inject: [SEASON_REPOSITORY, SEASON_MEMBER_REPOSITORY, USER_DIRECTORY],
+      useFactory: (
+        s: SeasonRepository,
+        c: ClanRepository,
+        m: SeasonMemberRepository,
+        u: UserDirectory,
+      ) => new ListSeasonsUseCase(s, c, m, u),
+      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY, SEASON_MEMBER_REPOSITORY, USER_DIRECTORY],
     },
     {
       provide: GetSeasonUseCase,
@@ -132,24 +137,50 @@ import { SeasonsController } from './presentation/seasons.controller';
         c: ClanRepository,
         m: SeasonMemberRepository,
         o: ObjectStorage,
-      ) => new GetSeasonUseCase(s, c, m, o),
-      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY, SEASON_MEMBER_REPOSITORY, OBJECT_STORAGE],
+        u: UserDirectory,
+      ) => new GetSeasonUseCase(s, c, m, o, u),
+      inject: [
+        SEASON_REPOSITORY,
+        CLAN_REPOSITORY,
+        SEASON_MEMBER_REPOSITORY,
+        OBJECT_STORAGE,
+        USER_DIRECTORY,
+      ],
     },
     {
       provide: GetSeasonResultsUseCase,
-      useFactory: (s: SeasonRepository, m: SeasonMemberRepository, r: SeasonResultRepository) =>
-        new GetSeasonResultsUseCase(s, m, r),
-      inject: [SEASON_REPOSITORY, SEASON_MEMBER_REPOSITORY, SEASON_RESULT_REPOSITORY],
+      useFactory: (
+        s: SeasonRepository,
+        m: SeasonMemberRepository,
+        r: SeasonResultRepository,
+        c: ClanRepository,
+        o: ObjectStorage,
+      ) => new GetSeasonResultsUseCase(s, m, r, c, o),
+      inject: [
+        SEASON_REPOSITORY,
+        SEASON_MEMBER_REPOSITORY,
+        SEASON_RESULT_REPOSITORY,
+        CLAN_REPOSITORY,
+        OBJECT_STORAGE,
+      ],
     },
     {
       provide: CreateClanUseCase,
-      useFactory: (s: SeasonRepository, c: ClanRepository) => new CreateClanUseCase(s, c),
-      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY],
+      useFactory: (s: SeasonRepository, c: ClanRepository, o: ObjectStorage) =>
+        new CreateClanUseCase(s, c, o),
+      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY, OBJECT_STORAGE],
     },
     {
       provide: UpdateClanUseCase,
-      useFactory: (s: SeasonRepository, c: ClanRepository) => new UpdateClanUseCase(s, c),
-      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY],
+      useFactory: (s: SeasonRepository, c: ClanRepository, o: ObjectStorage) =>
+        new UpdateClanUseCase(s, c, o),
+      inject: [SEASON_REPOSITORY, CLAN_REPOSITORY, OBJECT_STORAGE],
+    },
+    {
+      provide: RequestCrestUploadUseCase,
+      useFactory: (s: SeasonRepository, o: ObjectStorage, clock: Clock) =>
+        new RequestCrestUploadUseCase(s, o, clock),
+      inject: [SEASON_REPOSITORY, OBJECT_STORAGE, CLOCK],
     },
     {
       provide: EnrollMemberUseCase,

@@ -139,6 +139,20 @@ export const clanSchema = z.object({
   clanId: z.preprocess(emptyToUndefined, z.string().optional()),
   name: z.string().trim().min(2, 'Mínimo de 2 caracteres').max(40, 'Máximo de 40 caracteres'),
   colorHex: hexColor,
+  /** `undefined` = não alterar; `null` = remover o brasão; string = nova chave enviada. */
+  crestKey: z.string().min(1).nullable().optional(),
+});
+
+export const crestUploadSchema = z.object({
+  seasonId: id('Temporada'),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp'], { error: 'Tipo de brasão não permitido (PNG, JPG ou WebP)' }),
+  size: z.number().int().positive().max(2 * 1024 * 1024, 'Brasão acima de 2 MB'),
+});
+
+export const userIdSchema = z.object({ userId: id('Usuário') });
+export const changeRoleSchema = z.object({
+  userId: id('Usuário'),
+  role: z.enum(['ORGANIZER', 'PARTICIPANT'], { error: 'Papel inválido' }),
 });
 
 export const enrollSchema = z.object({
@@ -173,6 +187,10 @@ export const avatarSchema = z.object({
     .max(3, 'No máximo 3 acessórios')
     .refine((a) => new Set(a).size === a.length, 'Acessórios repetidos'),
   frame: id('Moldura'),
+  face: id('Rosto').optional(),
+  marking: z.string().min(1).nullable().optional(),
+  headwear: z.string().min(1).nullable().optional(),
+  cape: z.string().min(1).nullable().optional(),
 });
 
 export type FieldErrors = Record<string, string>;

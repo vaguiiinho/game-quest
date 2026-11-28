@@ -19,6 +19,8 @@ export type MemberInfo = {
 export interface SeasonLookup {
   findSeason(seasonId: string): Promise<SeasonInfo | null>;
   findMemberByUser(seasonId: string, userId: string): Promise<MemberInfo | null>;
+  /** O cla tem um membro marcado como lider semanal (R13'). */
+  clanHasLeader(seasonId: string, clanId: string): Promise<boolean>;
   findClanName(clanId: string): Promise<string | null>;
   findUserName(userId: string): Promise<string | null>;
 }

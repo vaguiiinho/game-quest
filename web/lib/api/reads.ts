@@ -1,11 +1,13 @@
 import 'server-only';
+import { cache } from 'react';
 import { apiGet, apiGetOrNull } from './client';
 import type {
-  CardItem, CatalogItem, LedgerItem, Leaderboard, Me, Member, Page, PendingItem, PlayerProgress,
+  CardItem, ListUsersQuery, ListUsersResponse, CatalogItem, LedgerItem, Leaderboard, Me, Member, Page, PendingItem, PlayerProgress,
   Quest, QuestListItem, QuestScope, Season, SeasonListItem, SeasonResults, Submission,
 } from './types';
 
-export const getMe = () => apiGet<Me>('/me');
+/** `cache` deduplica a chamada dentro do mesmo request (layouts + páginas). */
+export const getMe = cache(() => apiGet<Me>('/me'));
 export const listSeasons = async () => (await apiGet<{ items: SeasonListItem[] }>('/seasons')).items;
 export const getSeason = (id: string) => apiGet<Season>(`/seasons/${id}`);
 export const listMembers = async (seasonId: string, clanId?: string) =>
@@ -24,3 +26,4 @@ export const getProgress = (seasonId: string) => apiGetOrNull<PlayerProgress>(`/
 export const getLedger = (seasonId: string, q: { cursor?: string; memberId?: string; clanId?: string }) =>
   apiGet<Page<LedgerItem>>(`/seasons/${seasonId}/ledger`, q);
 export const getAvatarCatalog = async () => (await apiGet<{ items: CatalogItem[] }>('/avatars/catalog')).items;
+export const listUsers = (q: ListUsersQuery) => apiGet<ListUsersResponse>('/admin/users', { ...q });

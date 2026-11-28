@@ -1,4 +1,5 @@
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
+import { CrestKey } from '../../domain/crest-key.vo';
 import { buildSeasonsFixture, seedDraftSeason } from '../../testing/seasons-fixture';
 
 const newId = (): string => UniqueEntityId.create().value;
@@ -112,6 +113,24 @@ describe('ActivateSeasonUseCase (R3/R4)', () => {
     ).rejects.toMatchObject({ code: 'INVALID_SEASON_STATUS' });
   });
 
+  it("fails with CLAN_WITHOUT_LEADER listing the clans, then activates once led (R18')", async () => {
+    const f = buildSeasonsFixture();
+    const s = await seedDraftSeason(f, { leaders: false });
+    const attempt = { actorId: s.organizer.id, seasonId: s.seasonId };
+    await expect(f.activateSeason.execute(attempt)).rejects.toMatchObject({
+      code: 'CLAN_WITHOUT_LEADER',
+      category: 'CONFLICT',
+      details: { clanIds: expect.arrayContaining([s.fenix, s.dragao]) as string[] },
+    });
+    expect(f.scheduler.scheduled).toHaveLength(0);
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.anaMemberId), true);
+    await expect(f.activateSeason.execute(attempt)).rejects.toMatchObject({
+      details: { clanIds: [s.dragao] },
+    });
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.biaMemberId), true);
+    await expect(f.activateSeason.execute(attempt)).resolves.toMatchObject({ status: 'ACTIVE' });
+  });
+
   it('fails with fewer than two clans or with an empty clan', async () => {
     const f = buildSeasonsFixture();
     const org = f.addUser('ORGANIZER', 'Org');
@@ -180,6 +199,12 @@ describe('CloseSeasonUseCase + GetSeasonResultsUseCase (R21)', () => {
       [1, 'Dragão', 80],
       [2, 'Fênix', 50],
     ]);
+    expect(results.podium.map((p) => p.crestUrl)).toEqual([null, null]);
+    const crest = `seasons/${s.seasonId}/crests/${newId()}.png`;
+    f.clans.items.get(s.dragao)!.changeCrest(CrestKey.create(crest, s.seasonId));
+    expect(
+      (await f.getResults.execute({ actorId: s.ana.id, seasonId: s.seasonId })).podium[0]!.crestUrl,
+    ).toBe(`https://storage.test/get/${crest}?expires=600`);
     expect(results.highlights.map((h) => h.badge)).toEqual(['MVP', 'VELOCISTA', 'INABALAVEL']);
     expect(
       (await f.getResults.execute({ actorId: s.organizer.id, seasonId: s.seasonId })).podium,
@@ -227,13 +252,52 @@ describe('ListSeasonsUseCase', () => {
         startsAt: '2026-03-01T00:00:00.000Z',
       }),
     ]);
+    expect(org.items[0]!.clansWithoutLeader).toBe(0);
     const ana = await f.listSeasons.execute({ actorId: s.ana.id });
     expect(ana.items).toEqual([
-      expect.objectContaining({ seasonId: s.seasonId, role: 'PARTICIPANT' }),
+      expect.objectContaining({
+        seasonId: s.seasonId,
+        role: 'PARTICIPANT',
+        clansWithoutLeader: 0,
+      }),
     ]);
     expect(
       (await f.listSeasons.execute({ actorId: f.addUser('PARTICIPANT', 'Zed').id })).items,
     ).toEqual([]);
+  });
+});
+
+describe('ListSeasonsUseCase (admin and clansWithoutLeader)', () => {
+  it('counts clans without leader for DRAFT/ACTIVE only, for the owner only', async () => {
+    const f = buildSeasonsFixture();
+    const s = await seedDraftSeason(f, { leaders: false });
+    const owner = { actorId: s.organizer.id };
+    expect((await f.listSeasons.execute(owner)).items[0]!.clansWithoutLeader).toBe(2);
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.anaMemberId), true);
+    expect((await f.listSeasons.execute(owner)).items[0]!.clansWithoutLeader).toBe(1);
+    expect((await f.listSeasons.execute({ actorId: s.ana.id })).items[0]!.clansWithoutLeader).toBe(
+      0,
+    );
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.biaMemberId), true);
+    await f.activateSeason.execute({ ...owner, seasonId: s.seasonId });
+    await f.closeSeason.execute({ ...owner, seasonId: s.seasonId });
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.biaMemberId), false);
+    expect((await f.listSeasons.execute(owner)).items[0]!.clansWithoutLeader).toBe(0);
+  });
+
+  it('an ADMIN lists the seasons it owns with role ORGANIZER and can create seasons (D5)', async () => {
+    const f = buildSeasonsFixture();
+    const admin = f.addUser('ADMIN', 'Root');
+    const { seasonId } = await f.createSeason.execute({
+      actorId: admin.id,
+      name: 'Do Admin',
+      startsAt: '2026-03-01T00:00:00Z',
+      endsAt: '2026-06-01T00:00:00Z',
+    });
+    const list = await f.listSeasons.execute({ actorId: admin.id });
+    expect(list.items).toEqual([
+      expect.objectContaining({ seasonId, role: 'ORGANIZER', clansWithoutLeader: 0 }),
+    ]);
   });
 });
 
@@ -242,8 +306,9 @@ describe('GetSeasonUseCase', () => {
     const f = buildSeasonsFixture();
     const s = await seedDraftSeason(f);
     const crest = `seasons/${s.seasonId}/crests/${newId()}.png`;
+    f.storage.uploaded.add(crest);
     await f.updateClan.execute({ actorId: s.organizer.id, clanId: s.fenix, crestKey: crest });
-    f.members.items.get(s.anaMemberId)!.setLeader(true);
+    f.storage.uploaded.add(crest);
 
     const asAna = await f.getSeason.execute({ actorId: s.ana.id, seasonId: s.seasonId });
     expect(asAna).toMatchObject({
@@ -258,13 +323,22 @@ describe('GetSeasonUseCase', () => {
       colorHex: '#FF0000',
       memberCount: 1,
       leaderUserId: s.ana.id,
+      leaderMemberId: s.anaMemberId,
+      leaderName: 'Ana',
       totalXp: 0,
     });
     expect(fenix.crestUrl).toContain(crest);
     expect(asAna.clans.find((c) => c.clanId === s.dragao)).toMatchObject({
       crestUrl: null,
-      leaderUserId: null,
+      leaderUserId: s.bia.id,
+      leaderName: 'Bia',
     });
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(s.biaMemberId), false);
+    expect(
+      (await f.getSeason.execute({ actorId: s.ana.id, seasonId: s.seasonId })).clans.find(
+        (c) => c.clanId === s.dragao,
+      ),
+    ).toMatchObject({ leaderUserId: null, leaderMemberId: null, leaderName: null });
 
     const asOrg = await f.getSeason.execute({ actorId: s.organizer.id, seasonId: s.seasonId });
     expect(asOrg).toMatchObject({ role: 'ORGANIZER', myClanId: null });
@@ -299,18 +373,23 @@ describe('Clans', () => {
     await expect(
       f.createClan.execute({ ...base, actorId: s.ana.id, name: 'Novo', colorHex: '#000000' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN_SEASON_SCOPE' });
+    const crest = `seasons/${s.seasonId}/crests/${newId()}.webp`;
+    await expect(
+      f.createClan.execute({ ...base, name: 'Com Brasão', colorHex: '#000000', crestKey: crest }),
+    ).rejects.toMatchObject({ code: 'CREST_NOT_UPLOADED', category: 'VALIDATION' });
+    f.storage.uploaded.add(crest);
     const withCrest = await f.createClan.execute({
       ...base,
       name: 'Com Brasão',
       colorHex: '#000000',
-      crestKey: `seasons/${s.seasonId}/crests/${newId()}.webp`,
+      crestKey: crest,
     });
     expect(f.clans.items.get(withCrest.clanId)!.crestKey).not.toBeNull();
     await f.activateSeason.execute({ ...base }).catch(() => undefined); // clan without members: stays DRAFT
     f.seasons.items.get(s.seasonId)!.activate(
       [
-        { clanId: 'a', memberCount: 1 },
-        { clanId: 'b', memberCount: 1 },
+        { clanId: 'a', memberCount: 1, hasLeader: true },
+        { clanId: 'b', memberCount: 1, hasLeader: true },
       ],
       new Date(),
     );
@@ -332,11 +411,13 @@ describe('Clans', () => {
     });
     expect(f.clans.items.get(s.fenix)!.name.value).toBe('Fênix Renascida');
     await f.updateClan.execute({ actorId: org, clanId: s.fenix, name: 'Fênix Renascida' }); // same clan, same name
-    await f.updateClan.execute({
-      actorId: org,
-      clanId: s.fenix,
-      crestKey: `seasons/${s.seasonId}/crests/${newId()}.jpg`,
-    });
+    const crest = `seasons/${s.seasonId}/crests/${newId()}.jpg`;
+    await expect(
+      f.updateClan.execute({ actorId: org, clanId: s.fenix, crestKey: crest }),
+    ).rejects.toMatchObject({ code: 'CREST_NOT_UPLOADED' });
+    f.storage.uploaded.add(crest);
+    await f.updateClan.execute({ actorId: org, clanId: s.fenix, crestKey: crest });
+    expect(f.clans.items.get(s.fenix)!.crestKey?.value).toBe(crest);
     await f.updateClan.execute({ actorId: org, clanId: s.fenix, crestKey: null });
     expect(f.clans.items.get(s.fenix)!.crestKey).toBeNull();
     await expect(
@@ -390,8 +471,8 @@ describe('Members', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN_SEASON_SCOPE' });
     f.seasons.items.get(s.seasonId)!.activate(
       [
-        { clanId: 'a', memberCount: 1 },
-        { clanId: 'b', memberCount: 1 },
+        { clanId: 'a', memberCount: 1, hasLeader: true },
+        { clanId: 'b', memberCount: 1, hasLeader: true },
       ],
       new Date(),
     );
@@ -412,6 +493,24 @@ describe('Members', () => {
     ).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
     await expect(
       f.enrollMember.execute({ ...base, participantEmail: s.organizer.email }),
+    ).rejects.toMatchObject({ code: 'USER_IS_ORGANIZER' });
+    await expect(
+      f.enrollMember.execute({ ...base, participantEmail: f.addUser('ADMIN', 'Root').email }),
+    ).rejects.toMatchObject({ code: 'USER_IS_ORGANIZER' });
+    for (const status of ['PENDING_APPROVAL', 'DEACTIVATED'] as const) {
+      await expect(
+        f.enrollMember.execute({
+          ...base,
+          participantEmail: f.addUser('PARTICIPANT', `Inativo${status.length}`, status).email,
+        }),
+      ).rejects.toMatchObject({ code: 'USER_NOT_ACTIVE', category: 'VALIDATION' });
+    }
+    // ordem: USER_IS_ORGANIZER antes de USER_NOT_ACTIVE
+    await expect(
+      f.enrollMember.execute({
+        ...base,
+        participantEmail: f.addUser('ORGANIZER', 'OrgInativo', 'DEACTIVATED').email,
+      }),
     ).rejects.toMatchObject({ code: 'USER_IS_ORGANIZER' });
     await expect(
       f.enrollMember.execute({
@@ -467,5 +566,62 @@ describe('SeasonAccessService', () => {
     });
     expect(await f.access.resolve(newId(), s.seasonId)).toEqual({ exists: true, role: null });
     expect(await f.access.resolve(s.ana.id, newId())).toEqual({ exists: false, role: null });
+  });
+});
+
+describe('RequestCrestUploadUseCase (R27)', () => {
+  it('returns a 5-minute presigned PUT with fixed type/size and a crest key the clan accepts', async () => {
+    const f = buildSeasonsFixture();
+    const s = await seedDraftSeason(f);
+    const out = await f.requestCrestUpload.execute({
+      actorId: s.organizer.id,
+      seasonId: s.seasonId,
+      contentType: 'image/jpeg',
+      size: 2 * 1024 * 1024,
+    });
+    expect(out.objectKey).toMatch(new RegExp(`^seasons/${s.seasonId}/crests/[0-9a-f-]{36}\\.jpg$`));
+    expect(out.uploadUrl).toContain(out.objectKey);
+    expect(out.expiresAt).toBe('2026-03-01T12:05:00.000Z');
+    expect(f.storage.presigned[0]).toMatchObject({
+      key: out.objectKey,
+      contentType: 'image/jpeg',
+      size: 2 * 1024 * 1024,
+      expiresInSeconds: 300,
+    });
+    f.storage.uploaded.add(out.objectKey);
+    await expect(
+      f.updateClan.execute({ actorId: s.organizer.id, clanId: s.fenix, crestKey: out.objectKey }),
+    ).resolves.toEqual({ clanId: s.fenix });
+  });
+
+  it('rejects invalid type/size, strangers, unknown and closed seasons', async () => {
+    const f = buildSeasonsFixture();
+    const s = await seedDraftSeason(f);
+    const base = {
+      actorId: s.organizer.id,
+      seasonId: s.seasonId,
+      contentType: 'image/png',
+      size: 100,
+    };
+    await expect(
+      f.requestCrestUpload.execute({ ...base, contentType: 'image/gif' }),
+    ).rejects.toMatchObject({ code: 'INVALID_CREST_TYPE' });
+    await expect(
+      f.requestCrestUpload.execute({ ...base, size: 2 * 1024 * 1024 + 1 }),
+    ).rejects.toMatchObject({ code: 'CREST_TOO_LARGE' });
+    await expect(f.requestCrestUpload.execute({ ...base, size: 0 })).rejects.toMatchObject({
+      code: 'CREST_TOO_LARGE',
+    });
+    await expect(
+      f.requestCrestUpload.execute({ ...base, actorId: s.ana.id }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN_SEASON_SCOPE' });
+    await expect(
+      f.requestCrestUpload.execute({ ...base, seasonId: newId() }),
+    ).rejects.toMatchObject({ code: 'SEASON_NOT_FOUND' });
+    await f.activateSeason.execute({ actorId: s.organizer.id, seasonId: s.seasonId });
+    await f.closeSeason.execute({ actorId: s.organizer.id, seasonId: s.seasonId });
+    await expect(f.requestCrestUpload.execute(base)).rejects.toMatchObject({
+      code: 'SEASON_CLOSED',
+    });
   });
 });

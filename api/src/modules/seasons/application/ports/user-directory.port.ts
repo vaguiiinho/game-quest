@@ -1,10 +1,11 @@
-import type { UserRole } from '../../../../shared/domain/roles';
+import type { AccountStatusName, UserRole } from '../../../../shared/domain/roles';
 
 export type UserSummary = {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  status: AccountStatusName;
   rank: string;
   avatarConfigJson: string;
 };

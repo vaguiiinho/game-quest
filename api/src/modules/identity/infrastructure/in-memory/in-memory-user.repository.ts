@@ -1,6 +1,10 @@
 import { ConflictError, NotFoundError } from '../../../../shared/domain/errors/domain-error';
 import type { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
-import type { UserRepository } from '../../application/ports/user.repository';
+import type {
+  AccountStatusCounts,
+  UserListQuery,
+  UserRepository,
+} from '../../application/ports/user.repository';
 import type { Email } from '../../domain/email.vo';
 import { type AvatarConfigData, User } from '../../domain/user.entity';
 
@@ -9,6 +13,10 @@ export class InMemoryUserRepository implements UserRepository {
 
   findById(id: UniqueEntityId): Promise<User | null> {
     return Promise.resolve(this.items.get(id.value) ?? null);
+  }
+
+  findByIdForUpdate(id: UniqueEntityId): Promise<User | null> {
+    return this.findById(id);
   }
 
   findByEmail(email: Email): Promise<User | null> {
@@ -21,6 +29,39 @@ export class InMemoryUserRepository implements UserRepository {
 
   async existsByEmail(email: Email): Promise<boolean> {
     return (await this.findByEmail(email)) !== null;
+  }
+
+  list(query: UserListQuery): Promise<User[]> {
+    const needle = query.query?.trim().toLowerCase();
+    const { after } = query;
+    const rows = [...this.items.values()]
+      .filter((u) => !query.status || u.status.value === query.status)
+      .filter((u) => !query.role || u.role === query.role)
+      .filter(
+        (u) =>
+          !needle || u.name.value.toLowerCase().includes(needle) || u.email.value.includes(needle),
+      )
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() || b.id.value.localeCompare(a.id.value),
+      )
+      .filter(
+        (u) =>
+          !after ||
+          u.createdAt.getTime() < after.at.getTime() ||
+          (u.createdAt.getTime() === after.at.getTime() && u.id.value < after.id),
+      );
+    return Promise.resolve(rows.slice(0, query.limit));
+  }
+
+  countByStatus(): Promise<AccountStatusCounts> {
+    const all = [...this.items.values()];
+    const count = (s: string): number => all.filter((u) => u.status.value === s).length;
+    return Promise.resolve({
+      pending: count('PENDING_APPROVAL'),
+      active: count('ACTIVE'),
+      deactivated: count('DEACTIVATED'),
+    });
   }
 
   async save(user: User): Promise<void> {
@@ -42,6 +83,9 @@ export class InMemoryUserRepository implements UserRepository {
           rank: stored.rank,
           avatarConfig: stored.avatarConfig,
           createdAt: stored.createdAt,
+          status: user.status,
+          statusChangedAt: user.statusChangedAt,
+          statusChangedById: user.statusChangedById,
         }),
       );
       return;

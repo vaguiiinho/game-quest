@@ -14,6 +14,7 @@ export function toUserSummary(user: User): UserSummary {
     name: user.name.value,
     email: user.email.value,
     role: user.role,
+    status: user.status.value,
     rank: user.rank.value,
     avatarConfigJson: JSON.stringify(user.avatarConfig),
   };

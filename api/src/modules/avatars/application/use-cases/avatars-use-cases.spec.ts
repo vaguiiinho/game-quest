@@ -17,7 +17,7 @@ describe('avatar use cases', () => {
     const g = await buildGame();
     const actorId = g.ana.user.id.value;
     const novice = await g.avatarCatalog.execute({ actorId });
-    expect(novice.items).toHaveLength(28);
+    expect(novice.items).toHaveLength(53);
     const by = (items: typeof novice.items, id: string) => items.find((i) => i.itemId === id)!;
     expect(by(novice.items, 'body-01')).toEqual({
       itemId: 'body-01',
@@ -41,7 +41,14 @@ describe('avatar use cases', () => {
   it('updates the avatar of the user and returns the stored JSON', async () => {
     const g = await buildGame();
     const out = await g.updateAvatar.execute({ actorId: g.ana.user.id.value, ...config() });
-    expect(JSON.parse(out.avatarConfigJson)).toEqual({ ...config(), hairColor: '#112233' });
+    expect(JSON.parse(out.avatarConfigJson)).toEqual({
+      ...config(),
+      hairColor: '#112233',
+      face: 'face-01',
+      marking: null,
+      headwear: null,
+      cape: null,
+    });
     expect(g.users.items.get(g.ana.user.id.value)!.avatarConfig).toMatchObject({
       body: 'body-03',
       hair: 'hair-05',
@@ -60,6 +67,9 @@ describe('avatar use cases', () => {
       rank: PlayerRank.fromHistoricalXp(0),
       avatarConfig: g.ana.user.avatarConfig,
       createdAt: g.ana.user.createdAt,
+      status: g.ana.user.status,
+      statusChangedAt: null,
+      statusChangedById: null,
     });
     await g.approveAs(await g.submit(g.ana, await g.newQuest({ baseXp: 1000 })));
     const stored = g.users.items.get(id.value)!;

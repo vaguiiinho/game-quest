@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../shared/application/ports/clock.port';
 import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '../../shared/application/ports/object-storage.port';
+import {
   REALTIME_NOTIFIER,
   type RealtimeNotifier,
 } from '../../shared/application/ports/realtime-notifier.port';
@@ -23,6 +27,10 @@ import {
   SEASON_REPOSITORY,
   type SeasonRepository,
 } from '../seasons/application/ports/season.repository';
+import {
+  USER_DIRECTORY,
+  type UserDirectory,
+} from '../seasons/application/ports/user-directory.port';
 import { SeasonsModule } from '../seasons/seasons.module';
 import { CLAN_QUEST_BONUS_REPOSITORY } from './application/ports/clan-quest-bonus.repository';
 import {
@@ -74,8 +82,15 @@ import { ProgressionController } from './presentation/progression.controller';
         m: SeasonMemberRepository,
         c: ClanRepository,
         u: UserRepository,
-      ) => new GetLeaderboardUseCase(s, m, c, u),
-      inject: [SEASON_REPOSITORY, SEASON_MEMBER_REPOSITORY, CLAN_REPOSITORY, USER_REPOSITORY],
+        o: ObjectStorage,
+      ) => new GetLeaderboardUseCase(s, m, c, u, o),
+      inject: [
+        SEASON_REPOSITORY,
+        SEASON_MEMBER_REPOSITORY,
+        CLAN_REPOSITORY,
+        USER_REPOSITORY,
+        OBJECT_STORAGE,
+      ],
     },
     {
       provide: GetPlayerProgressUseCase,
@@ -154,16 +169,18 @@ import { ProgressionController } from './presentation/progression.controller';
         s: SeasonRepository,
         c: ClanRepository,
         m: SeasonMemberRepository,
+        d: UserDirectory,
         l: WeeklyLeaderLogRepository,
         w: WeekCalendar,
         u: UnitOfWork,
         n: RealtimeNotifier,
         clock: Clock,
-      ) => new AssignWeeklyLeaderUseCase(s, c, m, l, w, u, n, clock),
+      ) => new AssignWeeklyLeaderUseCase(s, c, m, d, l, w, u, n, clock),
       inject: [
         SEASON_REPOSITORY,
         CLAN_REPOSITORY,
         SEASON_MEMBER_REPOSITORY,
+        USER_DIRECTORY,
         WEEKLY_LEADER_LOG_REPOSITORY,
         WEEK_CALENDAR,
         UNIT_OF_WORK,
@@ -177,17 +194,19 @@ import { ProgressionController } from './presentation/progression.controller';
         s: SeasonRepository,
         c: ClanRepository,
         m: SeasonMemberRepository,
+        d: UserDirectory,
         l: WeeklyLeaderLogRepository,
         x: XpCounterRepository,
         w: WeekCalendar,
         u: UnitOfWork,
         n: RealtimeNotifier,
         clock: Clock,
-      ) => new RolloverWeekUseCase(s, c, m, l, x, w, u, n, clock),
+      ) => new RolloverWeekUseCase(s, c, m, d, l, x, w, u, n, clock),
       inject: [
         SEASON_REPOSITORY,
         CLAN_REPOSITORY,
         SEASON_MEMBER_REPOSITORY,
+        USER_DIRECTORY,
         WEEKLY_LEADER_LOG_REPOSITORY,
         XP_COUNTER_REPOSITORY,
         WEEK_CALENDAR,

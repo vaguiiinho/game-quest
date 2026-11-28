@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { BootstrapAdminUseCase } from '../../src/modules/identity/application/use-cases/bootstrap-admin.use-case';
 import { CreateOrganizerUseCase } from '../../src/modules/identity/application/use-cases/create-organizer.use-case';
 import type { TestApp } from './create-test-app';
 
@@ -29,8 +30,9 @@ export async function setupGame(t: GameHarness, opts: { activate?: boolean } = {
   await t.app
     .get(CreateOrganizerUseCase)
     .execute({ name: 'Org', email: 'org@x.com', password: 'Organizer123' });
+  const registered: string[] = [];
   for (const name of [...PLAYERS, 'zed']) {
-    await http()
+    const res = await http()
       .post('/api/auth/register')
       .send({
         name: name[0]!.toUpperCase() + name.slice(1),
@@ -38,6 +40,21 @@ export async function setupGame(t: GameHarness, opts: { activate?: boolean } = {
         password: 'Senha1234',
       })
       .expect(201);
+    registered.push(res.body.userId as string);
+  }
+  // V1.1: cadastros nascem pendentes; um admin do seed os aprova
+  await t.app
+    .get(BootstrapAdminUseCase)
+    .execute({ name: 'Admin', email: 'admin@x.com', password: 'Admin12345' });
+  const adminLogin = await http()
+    .post('/api/auth/login')
+    .send({ email: 'admin@x.com', password: 'Admin12345' })
+    .expect(200);
+  for (const userId of registered) {
+    await http()
+      .post(`/api/admin/users/${userId}/approve`)
+      .set('Authorization', `Bearer ${adminLogin.body.accessToken as string}`)
+      .expect(200);
   }
   await login('org', 'org@x.com', 'Organizer123');
   for (const who of [...PLAYERS, 'zed'] as Who[]) await login(who, `${who}@x.com`, 'Senha1234');
@@ -73,6 +90,17 @@ export async function setupGame(t: GameHarness, opts: { activate?: boolean } = {
     memberIds[name] = res.body.memberId as string;
   }
   if (opts.activate !== false) {
+    // R18': um lider por cla antes de ativar
+    for (const [name, clanId] of [
+      ['ana', fenix],
+      ['bia', dragao],
+    ] as const) {
+      await http()
+        .post(`/api/seasons/${seasonId}/clans/${clanId}/leader`)
+        .set(...auth('org'))
+        .send({ memberId: memberIds[name] })
+        .expect(200);
+    }
     await http()
       .post(`/api/seasons/${seasonId}/activate`)
       .set(...auth('org'))

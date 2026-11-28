@@ -1,4 +1,4 @@
-import type { UserRole } from '../../../../shared/domain/roles';
+import { isUserRole, type UserRole } from '../../../../shared/domain/roles';
 import type {
   AuthenticatedUser,
   TokenVerifier,
@@ -31,8 +31,7 @@ export class FakeTokenService implements TokenIssuer, TokenVerifier {
 
   verify(token: string): AuthenticatedUser | null {
     const [prefix, userId, role] = token.split('.');
-    if (prefix !== 'fake' || !userId || (role !== 'ORGANIZER' && role !== 'PARTICIPANT'))
-      return null;
+    if (prefix !== 'fake' || !userId || !isUserRole(role)) return null;
     return { userId, role };
   }
 }

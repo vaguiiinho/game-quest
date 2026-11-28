@@ -4,6 +4,7 @@ import { ClanName } from './clan-name.vo';
 import { Clan } from './clan.entity';
 import { ColorHex } from './color-hex.vo';
 import { CrestKey } from './crest-key.vo';
+import { CrestUpload, MAX_CREST_BYTES } from './crest-upload.vo';
 import { SeasonMember } from './season-member.entity';
 import { SeasonName } from './season-name.vo';
 import { SeasonRules } from './season-rules.vo';
@@ -107,8 +108,8 @@ describe('SeasonRules', () => {
 
 describe('Season', () => {
   const two = [
-    { clanId: 'a', memberCount: 1 },
-    { clanId: 'b', memberCount: 3 },
+    { clanId: 'a', memberCount: 1, hasLeader: true },
+    { clanId: 'b', memberCount: 3, hasLeader: true },
   ];
 
   it('starts as DRAFT and exposes its data', () => {
@@ -131,7 +132,9 @@ describe('Season', () => {
     expect(() => season.activate([], now)).toThrow(
       expect.objectContaining({ code: 'SEASON_REQUIRES_TWO_CLANS' }),
     );
-    expect(() => season.activate([two[0]!, { clanId: 'c', memberCount: 0 }], now)).toThrow(
+    expect(() =>
+      season.activate([two[0]!, { clanId: 'c', memberCount: 0, hasLeader: false }], now),
+    ).toThrow(
       expect.objectContaining({ code: 'CLAN_WITHOUT_MEMBERS', details: { clanIds: ['c'] } }),
     );
     season.activate(two, now);
@@ -141,6 +144,27 @@ describe('Season', () => {
       expect.objectContaining({ code: 'INVALID_SEASON_STATUS' }),
     );
     expect(() => season.assertActive()).not.toThrow();
+  });
+
+  it("requires a leader in every clan (R18'), after CLAN_WITHOUT_MEMBERS", () => {
+    const season = makeSeason();
+    const noLeader = [
+      { clanId: 'a', memberCount: 1, hasLeader: true },
+      { clanId: 'b', memberCount: 2, hasLeader: false },
+      { clanId: 'c', memberCount: 1, hasLeader: false },
+    ];
+    expect(() => season.activate(noLeader, now)).toThrow(
+      expect.objectContaining({
+        code: 'CLAN_WITHOUT_LEADER',
+        category: 'CONFLICT',
+        details: { clanIds: ['b', 'c'] },
+      }),
+    );
+    expect(season.status).toBe('DRAFT');
+    // sem membros tem precedencia sobre sem lider
+    expect(() =>
+      season.activate([...two, { clanId: 'd', memberCount: 0, hasLeader: false }], now),
+    ).toThrow(expect.objectContaining({ code: 'CLAN_WITHOUT_MEMBERS' }));
   });
 
   it('closes only from ACTIVE and then is terminal (R4)', () => {
@@ -270,5 +294,34 @@ describe('SeasonMember', () => {
     expect(m.yellowCardPending).toBe(true);
     m.consumeYellowCard();
     expect(m.yellowCardPending).toBe(false);
+  });
+});
+
+describe('CrestUpload (R27)', () => {
+  it.each([
+    ['image/png', 'png'],
+    ['image/jpeg', 'jpg'],
+    ['image/webp', 'webp'],
+  ])('accepts %s (.%s) up to 2 MB', (type, ext) => {
+    const upload = CrestUpload.create(type, MAX_CREST_BYTES);
+    expect(upload.extension).toBe(ext);
+    expect(upload.contentType).toBe(type);
+    expect(upload.size).toBe(MAX_CREST_BYTES);
+    expect(upload.equals(CrestUpload.create(type, MAX_CREST_BYTES))).toBe(true);
+  });
+
+  it.each(['image/gif', 'application/pdf', '', 'toString', undefined as unknown as string])(
+    'rejects type %s',
+    (type) => {
+      expect(() => CrestUpload.create(type, 10)).toThrow(
+        expect.objectContaining({ code: 'INVALID_CREST_TYPE' }),
+      );
+    },
+  );
+
+  it.each([0, -1, 1.5, MAX_CREST_BYTES + 1, Number.NaN])('rejects size %s', (size) => {
+    expect(() => CrestUpload.create('image/png', size)).toThrow(
+      expect.objectContaining({ code: 'CREST_TOO_LARGE' }),
+    );
   });
 });

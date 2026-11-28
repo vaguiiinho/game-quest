@@ -3,6 +3,106 @@
 @theme {
   --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-display: Cinzel, 'Trajan Pro', Georgia, serif;
+
+  /* V1.1 — ornamentos e fitas (ver docs/specs/v1.1-ui-design.md §2) */
+  --color-gold-300: #fde68a;
+  --color-gold-400: #fbbf24;
+  --color-gold-500: #d4a017;
+  --color-gold-700: #8a6410;
+  --color-ink-950: #0b1220;
+  --color-ink-900: #111a2e;
+  --color-ink-800: #1b2740;
+  --color-ribbon-global: #c0392b;
+  --color-medal-gold: #facc15;
+  --color-medal-silver: #cbd5e1;
+  --color-medal-bronze: #cd7f32;
+
+  --ease-game: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-breathe: breathe 4s ease-in-out infinite;
+  --animate-blink: blink 5s ease-in-out infinite;
+  --animate-float: float 3s ease-in-out infinite;
+  --animate-pulse-soft: pulse-soft 2.5s ease-in-out infinite;
+  --animate-glow-sweep: glow-sweep 6s ease-in-out infinite;
+  --animate-shine: shine 1.2s var(--ease-game) 1;
+
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 500ms;
+  --duration-celebrate: 1200ms;
+
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.015); }
+  }
+  @keyframes blink {
+    0%, 96%, 100% { transform: scaleY(1); }
+    98% { transform: scaleY(0.1); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.75; }
+  }
+  @keyframes glow-sweep {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+  @keyframes shine {
+    0% { transform: translateX(-120%) skewX(-20deg); }
+    100% { transform: translateX(220%) skewX(-20deg); }
+  }
+}
+
+/* Ornamentos (docs/specs/v1.1-ui-design.md §2.2) */
+@utility panel-rpg {
+  background-color: var(--color-slate-900);
+  border: 2px solid var(--color-slate-600);
+  border-radius: 0.5rem;
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.35);
+}
+@utility panel-rpg-title {
+  position: relative;
+  font-family: var(--font-display);
+  letter-spacing: 0.025em;
+  padding-bottom: 0.5rem;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold-400), transparent);
+  }
+}
+@utility ornament-corners {
+  position: relative;
+  background-image:
+    linear-gradient(var(--color-gold-500), var(--color-gold-500)), linear-gradient(var(--color-gold-500), var(--color-gold-500)),
+    linear-gradient(var(--color-gold-500), var(--color-gold-500)), linear-gradient(var(--color-gold-500), var(--color-gold-500)),
+    linear-gradient(var(--color-gold-500), var(--color-gold-500)), linear-gradient(var(--color-gold-500), var(--color-gold-500)),
+    linear-gradient(var(--color-gold-500), var(--color-gold-500)), linear-gradient(var(--color-gold-500), var(--color-gold-500));
+  background-repeat: no-repeat;
+  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px;
+  background-position:
+    left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+}
+@utility ribbon-xp {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+}
+@utility shield-clip {
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  aspect-ratio: 4 / 5;
+}
+@utility glow-clan {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--clan) 45%, transparent);
+}
+@utility glow-gold {
+  box-shadow: 0 0 14px rgb(251 191 36 / 0.45);
 }
 
 :root {

@@ -17,17 +17,67 @@ describe('avatar catalog', () => {
     const ids = AVATAR_CATALOG.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(AVATAR_CATALOG.map((i) => i.slot))).toEqual(
-      new Set(['body', 'hair', 'outfit', 'accessory', 'frame']),
+      new Set([
+        'body',
+        'hair',
+        'face',
+        'marking',
+        'headwear',
+        'cape',
+        'outfit',
+        'accessory',
+        'frame',
+      ]),
     );
     expect(findCatalogItem('outfit-explorer')?.requiredRank).toBe('EXPLORER');
     expect(findCatalogItem('nope')).toBeUndefined();
   });
 });
 
+const DEFAULTS = { face: 'face-01', marking: null, headwear: null, cape: null };
+
 describe('AvatarConfig', () => {
+  it('fills absent V1.1 slots with defaults and accepts null optionals (R28, CA-V1/V2)', () => {
+    const v1 = AvatarConfig.create(valid(), novice).value;
+    expect(v1).toMatchObject(DEFAULTS);
+    const cleared = AvatarConfig.create(
+      { ...valid(), headwear: null, cape: null, marking: null },
+      novice,
+    );
+    expect(cleared.value).toMatchObject(DEFAULTS);
+    const dressed = AvatarConfig.create(
+      { ...valid(), face: 'face-02', marking: 'mark-freckles', headwear: 'hw-hood' },
+      novice,
+    );
+    expect(dressed.value).toMatchObject({
+      face: 'face-02',
+      marking: 'mark-freckles',
+      headwear: 'hw-hood',
+      cape: null,
+    });
+    expect(dressed.equals(AvatarConfig.create(dressed.value, novice))).toBe(true);
+  });
+
+  it('new slots enforce slot, existence and rank (ITEM_NOT_FOUND / ITEM_LOCKED)', () => {
+    const champion = PlayerRank.fromHistoricalXp(6500);
+    expect(() => AvatarConfig.create({ ...valid(), face: 'face-05' }, novice)).toThrow(
+      expect.objectContaining({ code: 'ITEM_LOCKED' }),
+    );
+    expect(() => AvatarConfig.create({ ...valid(), face: 'face-05' }, champion)).not.toThrow();
+    expect(() => AvatarConfig.create({ ...valid(), cape: 'cape-legend' }, champion)).toThrow(
+      expect.objectContaining({ code: 'ITEM_LOCKED' }),
+    );
+    expect(() => AvatarConfig.create({ ...valid(), cape: 'hw-hood' }, novice)).toThrow(
+      expect.objectContaining({ code: 'ITEM_NOT_FOUND' }),
+    );
+    expect(() => AvatarConfig.create({ ...valid(), marking: 'nope' }, novice)).toThrow(
+      expect.objectContaining({ code: 'ITEM_NOT_FOUND' }),
+    );
+  });
+
   it('accepts a valid config and normalizes the hair color', () => {
     const config = AvatarConfig.create(valid(), novice);
-    expect(config.value).toEqual({ ...valid(), hairColor: '#AABBCC' });
+    expect(config.value).toEqual({ ...DEFAULTS, ...valid(), hairColor: '#AABBCC' });
     config.value.accessories.push('x'); // devolve copia
     expect(config.value.accessories).toEqual(['acc-bracelet']);
   });

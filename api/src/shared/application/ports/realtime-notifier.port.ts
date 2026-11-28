@@ -53,6 +53,8 @@ export type LeaderChangedEvent = {
   weekStart: string;
 };
 
+export type AccountDeactivatedEvent = { userId: string };
+
 export interface RealtimeNotifier {
   leaderboardUpdated(event: LeaderboardUpdatedEvent): Promise<void>;
   xpAwarded(event: XpAwardedEvent): Promise<void>;
@@ -60,6 +62,8 @@ export interface RealtimeNotifier {
   cardIssued(event: CardIssuedEvent): Promise<void>;
   cardExpired(event: CardExpiredEvent): Promise<void>;
   leaderChanged(event: LeaderChangedEvent): Promise<void>;
+  /** Emite `account:deactivated` em `user:{id}` e desconecta os sockets desse usuario. */
+  accountDeactivated(event: AccountDeactivatedEvent): Promise<void>;
 }
 
 export const REALTIME_NOTIFIER = Symbol('RealtimeNotifier');

@@ -1,12 +1,12 @@
 import 'server-only';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { messageForCode } from '@/lib/errors/messages';
 import { getToken } from '@/lib/session';
+import { redirectUnauthorized } from './unauthorized';
 
 export const API_BASE_URL = process.env.API_URL ?? 'http://localhost:3001/api';
 
-export type ApiFailure = { ok: false; status: number; code: string; message: string };
+export type ApiFailure = { ok: false; status: number; code: string; message: string; details?: unknown };
 export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 export class ApiError extends Error {
@@ -26,7 +26,15 @@ type RequestOptions = {
   auth?: boolean;
 };
 
+/** IDs chegam ao path sem escape: recusa segmentos que mudariam a rota (traversal, query, fragmento). */
+export function assertSafeApiPath(path: string): void {
+  if (!path.startsWith('/') || /(^|\/)\.\.?(\/|$)|[?#\\]|%2e|%2f|%5c/i.test(path)) {
+    throw new Error(`Unsafe API path: ${path}`);
+  }
+}
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
+  assertSafeApiPath(path);
   const url = new URL(API_BASE_URL.replace(/\/$/, '') + path);
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
@@ -78,7 +86,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     if (res.ok) return { ok: true, data: json as T };
     const err = (json ?? {}) as { code?: string; message?: string | string[] };
     const code = err.code ?? (res.status === 401 ? 'UNAUTHORIZED' : res.status === 422 || res.status === 400 ? 'VALIDATION_ERROR' : 'UNKNOWN_ERROR');
-    return { ok: false, status: res.status, code, message: messageForCode(code) };
+    return { ok: false, status: res.status, code, message: messageForCode(code), details: (json as { details?: unknown } | null)?.details };
   } catch {
     return { ok: false, status: 0, code: 'NETWORK_ERROR', message: messageForCode('NETWORK_ERROR') };
   }
@@ -88,7 +96,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
 export async function apiGet<T>(path: string, query?: RequestOptions['query']): Promise<T> {
   const res = await apiRequest<T>(path, { query });
   if (res.ok) return res.data;
-  if (res.status === 401) redirect('/login');
+  if (res.status === 401) redirectUnauthorized(res.code);
   throw new ApiError(res.status, res.code);
 }
 
@@ -96,7 +104,7 @@ export async function apiGet<T>(path: string, query?: RequestOptions['query']): 
 export async function apiGetOrNull<T>(path: string, query?: RequestOptions['query']): Promise<{ data: T | null; code: string | null }> {
   const res = await apiRequest<T>(path, { query });
   if (res.ok) return { data: res.data, code: null };
-  if (res.status === 401) redirect('/login');
+  if (res.status === 401) redirectUnauthorized(res.code);
   if (res.status === 403 || res.status === 404 || res.status === 409 || res.status === 422) return { data: null, code: res.code };
   throw new ApiError(res.status, res.code);
 }

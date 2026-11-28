@@ -9,6 +9,10 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import {
+  ACCOUNT_ACCESS,
+  type AccountAccess,
+} from '../../../shared/application/ports/account-access.port';
+import {
   SEASON_ACCESS,
   type SeasonAccess,
 } from '../../../shared/application/ports/season-access.port';
@@ -43,6 +47,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
   constructor(
     @Inject(TOKEN_VERIFIER) private readonly verifier: TokenVerifier,
+    @Inject(ACCOUNT_ACCESS) private readonly accounts: AccountAccess,
     @Inject(SEASON_ACCESS) private readonly access: SeasonAccess,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly holder: SocketServerHolder,
@@ -51,15 +56,30 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   afterInit(server: Server): void {
     this.holder.server = server;
     server.use((socket, next) => {
-      const token = parseCookies(socket.handshake.headers.cookie)[this.env.authCookieName];
-      const user = token ? this.verifier.verify(token) : null;
-      if (!user) {
-        next(new Error('UNAUTHORIZED'));
-        return;
-      }
-      (socket.data as { user?: AuthenticatedUser }).user = user;
-      next();
+      void this.authenticate(socket.handshake.headers.cookie)
+        .then((user) => {
+          if (!user) {
+            next(new Error('UNAUTHORIZED'));
+            return;
+          }
+          (socket.data as { user?: AuthenticatedUser }).user = user;
+          next();
+        })
+        .catch((error: unknown) => {
+          this.logger.error(`handshake failed: ${(error as Error).message}`);
+          next(new Error('UNAUTHORIZED'));
+        });
     });
+  }
+
+  /** JWT valido + conta ativa (ADR 0007); o papel vem do banco. */
+  private async authenticate(cookieHeader: string | undefined): Promise<AuthenticatedUser | null> {
+    const token = parseCookies(cookieHeader)[this.env.authCookieName];
+    const claims = token ? this.verifier.verify(token) : null;
+    if (!claims) return null;
+    const account = await this.accounts.resolve(claims.userId);
+    if (account?.status !== 'ACTIVE') return null;
+    return { userId: claims.userId, role: account.role };
   }
 
   async handleConnection(client: Socket): Promise<void> {

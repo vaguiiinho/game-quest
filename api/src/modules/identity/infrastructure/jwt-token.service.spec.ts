@@ -11,6 +11,11 @@ describe('JwtTokenService', () => {
     expect(service.verify(accessToken)).toEqual({ userId, role: 'ORGANIZER' });
   });
 
+  it('accepts ADMIN in the claim (A1)', () => {
+    const { accessToken } = service.issue({ userId, role: 'ADMIN' });
+    expect(service.verify(accessToken)).toEqual({ userId, role: 'ADMIN' });
+  });
+
   it('rejects tampered, foreign-secret, expired and malformed-claim tokens', () => {
     const { accessToken } = service.issue({ userId, role: 'PARTICIPANT' });
     expect(service.verify(`${accessToken}x`)).toBeNull();

@@ -2,16 +2,20 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { decodeJwtClaims } from '@/lib/jwt';
 
 const PUBLIC_PATHS = ['/login', '/register'];
+/** Rota que limpa o cookie de sessão revogada (ver `app/session-expired/route.ts`). */
+const SESSION_EXPIRED_PATH = '/session-expired';
 
+/**
+ * Só autenticação (D15): o roteamento por papel acontece nos layouts server via `getMe()`,
+ * porque o claim `role` do JWT pode ficar desatualizado após promoção/rebaixamento.
+ */
 export function resolveRedirect(pathname: string, token: string | undefined): string | null {
+  if (pathname === SESSION_EXPIRED_PATH) return null;
   const claims = decodeJwtClaims(token);
-  const home = claims?.role === 'ORGANIZER' ? '/organizer/seasons' : '/seasons';
   const isPublic = PUBLIC_PATHS.includes(pathname);
 
   if (!claims) return isPublic ? null : '/login';
-  if (isPublic || pathname === '/') return home;
-  if (pathname.startsWith('/organizer') && claims.role !== 'ORGANIZER') return '/seasons';
-  if (claims.role === 'ORGANIZER' && (pathname === '/seasons' || pathname.startsWith('/s/'))) return '/organizer/seasons';
+  if (isPublic || pathname === '/') return '/home';
   return null;
 }
 

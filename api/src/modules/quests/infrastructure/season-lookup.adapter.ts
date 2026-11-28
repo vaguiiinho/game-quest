@@ -56,6 +56,11 @@ export class SeasonsSeasonLookup implements SeasonLookup {
     };
   }
 
+  async clanHasLeader(seasonId: string, clanId: string): Promise<boolean> {
+    const members = await this.members.findBySeason(UniqueEntityId.restore(seasonId));
+    return members.some((m) => m.isWeeklyLeader && m.clanId.value === clanId);
+  }
+
   async findClanName(clanId: string): Promise<string | null> {
     return (await this.clans.findById(UniqueEntityId.restore(clanId)))?.name.value ?? null;
   }

@@ -159,6 +159,11 @@ export class InMemorySeasonLookup implements SeasonLookup {
       this.members.find((m) => m.seasonId === seasonId && m.userId === userId) ?? null,
     );
   }
+  clanHasLeader(seasonId: string, clanId: string): Promise<boolean> {
+    return Promise.resolve(
+      this.members.some((m) => m.seasonId === seasonId && m.clanId === clanId && m.isWeeklyLeader),
+    );
+  }
   findClanName(clanId: string): Promise<string | null> {
     return Promise.resolve(this.clanNames.get(clanId) ?? null);
   }

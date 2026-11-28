@@ -6,8 +6,10 @@ import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { formatDateTime, formatXp } from '@/lib/format';
 import { messageForCode } from '@/lib/errors/messages';
 import { getQuest, getSeason, getSubmission } from '@/lib/api/reads';
+import { redirectOrganizerToPanel } from '@/lib/guards';
 
 export default async function QuestPage({ params }: { params: Promise<{ seasonId: string; questId: string }> }) {
+  await redirectOrganizerToPanel();
   const { seasonId, questId } = await params;
   const [{ data: quest, code }, season] = await Promise.all([getQuest(questId), getSeason(seasonId)]);
   if (!quest) return <StateBlock kind="error" title={messageForCode(code)} action={{ href: `/s/${seasonId}`, label: 'Voltar ao HUD' }} />;

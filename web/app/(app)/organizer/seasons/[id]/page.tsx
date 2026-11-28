@@ -8,7 +8,8 @@ import { OrganizerSeasonHeader } from '@/components/hud/OrganizerNav';
 import { Alert } from '@/components/ui-rpg/Field';
 import { CardStatusChip } from '@/components/ui-rpg/CardStatusChip';
 import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
-import { panelCls } from '@/components/ui-rpg/styles';
+import { ClanLeaderWarning } from '@/components/ui-rpg/ClanLeaderWarning';
+import { ClanLeaderPicker } from '@/features/organizer/ClanLeaderPicker';
 import { getSeason, listMembers } from '@/lib/api/reads';
 import { isFuture } from '@/lib/time';
 
@@ -26,12 +27,14 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
   const closed = season.status === 'CLOSED';
   const draft = season.status === 'DRAFT';
   const clansReady = season.clans.length >= 2;
+  const noLeader = season.clans.filter((c) => c.leaderUserId == null);
   const allHaveMembers = season.clans.length > 0 && season.clans.every((c) => c.memberCount > 0);
 
   return (
     <>
       <OrganizerSeasonHeader id={id} name={season.name} status={season.status} current="overview" />
       {closed ? <div className="mb-4"><Alert tone="warn">Temporada encerrada: somente leitura. <Link className="underline" href={`/s/${id}/results`}>Ver resultados</Link></Alert></div> : null}
+      {!closed ? <ClanLeaderWarning clans={noLeader} seasonStatus={season.status as 'DRAFT' | 'ACTIVE'} href={`/organizer/seasons/${id}?tab=clans`} /> : null}
       <nav aria-label="Abas" className="mb-4 flex flex-wrap gap-2">
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/organizer/seasons/${id}?tab=${k}`} aria-current={tab === k ? 'page' : undefined} className={`inline-flex min-h-10 items-center rounded-md px-3 text-sm ${tab === k ? 'bg-slate-800 text-amber-300' : 'text-slate-300 hover:bg-slate-800'}`}>{label}</Link>
@@ -46,12 +49,25 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
           {season.clans.length < 2 ? <Alert tone="warn">Nenhum clã ou poucos clãs. Crie ao menos dois.</Alert> : null}
           <ul className="grid gap-3 sm:grid-cols-2">
             {season.clans.map((c) => (
-              <li key={c.clanId} className={`${panelCls} flex items-center justify-between gap-3`}>
-                <div>
-                  <ClanBanner name={c.name} colorHex={c.colorHex} crestUrl={c.crestUrl} highlighted />
-                  <p className="mt-1 text-xs text-slate-400">{c.memberCount} membros · {c.colorHex}</p>
+              <li key={c.clanId} className={`panel-rpg flex gap-4 p-4 ${c.leaderUserId == null ? '!border-dashed !border-amber-300' : ''}`}>
+                <ClanBanner variant="shield" size="md" name={c.name} colorHex={c.colorHex} crestUrl={c.crestUrl} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-xs text-slate-400">{c.memberCount} membros · {c.colorHex}</p>
+                  {c.leaderName ? (
+                    <p className="text-sm">Líder: <strong>{c.leaderName}</strong></p>
+                  ) : (
+                    <p><span className="rounded-full border border-amber-300 px-2 py-0.5 text-xs text-amber-200">Sem líder</span></p>
+                  )}
+                  {!closed ? (
+                    <ClanLeaderPicker
+                      seasonId={id}
+                      clanId={c.clanId}
+                      currentLeaderId={c.leaderMemberId}
+                      members={members.filter((m) => m.clanId === c.clanId).map((m) => ({ memberId: m.memberId, name: m.name }))}
+                    />
+                  ) : null}
+                  <ClanFormDialog seasonId={id} clan={c} disabled={closed} />
                 </div>
-                <ClanFormDialog seasonId={id} clan={c} disabled={closed} />
               </li>
             ))}
           </ul>
@@ -95,8 +111,30 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
           <ul className="space-y-1 text-sm">
             <li>{clansReady ? '✔' : '✖'} Pelo menos 2 clãs ({season.clans.length})</li>
             <li>{allHaveMembers ? '✔' : '✖'} Cada clã com ao menos 1 membro</li>
+            <li>
+              {noLeader.length === 0 && season.clans.length > 0 ? '✔' : '✖'} Cada clã com líder definido
+              <ul className="ml-5 mt-1 space-y-0.5">
+                {season.clans.map((c) => (
+                  <li key={c.clanId}>
+                    {c.leaderUserId != null ? <span className="text-emerald-300">✔</span> : <span className="text-rose-300">✖</span>} {c.name}
+                    {c.leaderUserId == null ? <> — <Link className="underline" href={`/organizer/seasons/${id}?tab=clans`}>Definir</Link></> : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
           </ul>
-          <SeasonLifecycleButtons seasonId={id} seasonName={season.name} status={season.status} canActivate={clansReady && allHaveMembers} />
+          <SeasonLifecycleButtons
+            seasonId={id}
+            seasonName={season.name}
+            status={season.status}
+            canActivate={clansReady && allHaveMembers && noLeader.length === 0}
+            missing={[
+              ...(clansReady ? [] : ['ao menos 2 clãs']),
+              ...(allHaveMembers ? [] : ['membros em todos os clãs']),
+              ...(noLeader.length ? [`líder em ${noLeader.map((c) => c.name).join(', ')}`] : []),
+            ]}
+            clanNames={Object.fromEntries(season.clans.map((c) => [c.clanId, c.name]))}
+          />
         </section>
       ) : null}
     </>

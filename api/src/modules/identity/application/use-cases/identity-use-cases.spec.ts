@@ -25,7 +25,12 @@ describe('RegisterParticipantUseCase', () => {
   it('creates a PARTICIPANT with normalized email', async () => {
     const { register, users } = setup();
     const out = await register.execute({ name: 'Ana', email: 'Ana@X.com', password: 'Senha1234' });
-    expect(out).toMatchObject({ name: 'Ana', email: 'ana@x.com', role: 'PARTICIPANT' });
+    expect(out).toMatchObject({
+      name: 'Ana',
+      email: 'ana@x.com',
+      role: 'PARTICIPANT',
+      status: 'PENDING_APPROVAL',
+    });
     expect(users.items.get(out.userId)?.rank.value).toBe('NOVICE');
     expect(JSON.stringify(out)).not.toContain('Senha1234');
   });
@@ -58,6 +63,7 @@ describe('CreateOrganizerUseCase', () => {
       password: 'Senha1234',
     });
     expect(users.items.get(out.userId)?.role).toBe('ORGANIZER');
+    expect(users.items.get(out.userId)?.isActive()).toBe(true);
     await expect(
       createOrganizer.execute({ name: 'Org', email: 'org@x.com', password: 'Senha1234' }),
     ).rejects.toMatchObject({
@@ -67,13 +73,20 @@ describe('CreateOrganizerUseCase', () => {
 });
 
 describe('AuthenticateUserUseCase', () => {
-  it('returns token, role and expiry for valid credentials', async () => {
-    const { register, authenticate } = setup();
-    const { userId } = await register.execute({
+  const registerActive = async (s: ReturnType<typeof setup>) => {
+    const { userId } = await s.register.execute({
       name: 'Ana',
       email: 'ana@x.com',
       password: 'Senha1234',
     });
+    s.users.items.get(userId)!.ensureActive(new Date());
+    return userId;
+  };
+
+  it('returns token, role and expiry for valid credentials', async () => {
+    const s = setup();
+    const { authenticate } = s;
+    const userId = await registerActive(s);
     const out = await authenticate.execute({ email: 'ANA@x.com', password: 'Senha1234' });
     expect(out).toEqual({
       accessToken: `fake.${userId}.PARTICIPANT`,
@@ -88,7 +101,7 @@ describe('AuthenticateUserUseCase', () => {
     ['unknown e-mail', { email: 'nobody@x.com', password: 'Senha1234' }],
     ['malformed e-mail', { email: 'nope', password: 'Senha1234' }],
     ['empty password', { email: 'ana@x.com', password: '' }],
-  ])('fails generically on %s', async (_label, input) => {
+  ])('fails generically on %s (even if the account is pending)', async (_label, input) => {
     const { register, authenticate } = setup();
     await register.execute({ name: 'Ana', email: 'ana@x.com', password: 'Senha1234' });
     await expect(authenticate.execute(input)).rejects.toMatchObject({
@@ -96,6 +109,29 @@ describe('AuthenticateUserUseCase', () => {
       category: 'UNAUTHORIZED',
       message: 'Invalid credentials',
     });
+  });
+});
+
+describe('AuthenticateUserUseCase account status (D2)', () => {
+  it('pending account with the right password => 403 ACCOUNT_PENDING_APPROVAL', async () => {
+    const { register, authenticate } = setup();
+    await register.execute({ name: 'Ana', email: 'ana@x.com', password: 'Senha1234' });
+    await expect(
+      authenticate.execute({ email: 'ana@x.com', password: 'Senha1234' }),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_PENDING_APPROVAL', category: 'FORBIDDEN' });
+  });
+
+  it('deactivated account with the right password => 403 ACCOUNT_DEACTIVATED', async () => {
+    const { register, authenticate, users } = setup();
+    const { userId } = await register.execute({
+      name: 'Ana',
+      email: 'ana@x.com',
+      password: 'Senha1234',
+    });
+    users.items.get(userId)!.deactivate(UniqueEntityId.create(), new Date());
+    await expect(
+      authenticate.execute({ email: 'ana@x.com', password: 'Senha1234' }),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_DEACTIVATED', category: 'FORBIDDEN' });
   });
 });
 
@@ -111,6 +147,7 @@ describe('GetCurrentUserUseCase', () => {
     expect(out).toMatchObject({
       userId,
       role: 'PARTICIPANT',
+      status: 'PENDING_APPROVAL',
       historicalXp: 0,
       rank: 'NOVICE',
       nextRankXp: 1000,
@@ -147,6 +184,7 @@ describe('FakeTokenService', () => {
   it('rejects malformed tokens', () => {
     const t = new FakeTokenService();
     expect(t.verify('garbage')).toBeNull();
-    expect(t.verify('fake.x.ADMIN')).toBeNull();
+    expect(t.verify('fake.x.ROOT')).toBeNull();
+    expect(t.verify('fake.x.ADMIN')).toEqual({ userId: 'x', role: 'ADMIN' });
   });
 });

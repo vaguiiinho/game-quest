@@ -335,6 +335,7 @@ describe('evaluateEligibility (R8/R11/R13/R14)', () => {
     now,
     memberSuspended: false,
     memberIsWeeklyLeader: false,
+    clanHasLeader: true,
     hasActiveSubmission: false,
   };
   const late = new Date(future.getTime() + 1000);
@@ -355,6 +356,21 @@ describe('evaluateEligibility (R8/R11/R13/R14)', () => {
       'clan quest needs leader',
       { scope: 'CLAN_COLLECTIVE' },
       { canSubmit: false, blockReason: 'NOT_WEEKLY_LEADER', isLate: false },
+    ],
+    [
+      'clan without leader (R13p) wins over NOT_WEEKLY_LEADER',
+      { scope: 'CLAN_COLLECTIVE', clanHasLeader: false },
+      { canSubmit: false, blockReason: 'CLAN_WITHOUT_LEADER', isLate: false },
+    ],
+    [
+      'suspended wins over clan without leader',
+      { scope: 'CLAN_COLLECTIVE', clanHasLeader: false, memberSuspended: true },
+      { canSubmit: false, blockReason: 'MEMBER_SUSPENDED', isLate: false },
+    ],
+    [
+      'individual quest ignores clanHasLeader',
+      { clanHasLeader: false },
+      { canSubmit: true, blockReason: null, isLate: false },
     ],
     [
       'clan quest by leader',

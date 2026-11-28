@@ -5,6 +5,8 @@ import type { SeasonRulesPrimitives } from '../../domain/season-rules.vo';
 import type { ClanRepository } from '../ports/clan.repository';
 import type { SeasonMemberRepository } from '../ports/season-member.repository';
 import type { SeasonRepository } from '../ports/season.repository';
+import type { UserDirectory } from '../ports/user-directory.port';
+import { resolveCrestUrl } from '../crest-url';
 import { loadSeason } from '../season-guards';
 
 export type GetSeasonInput = { actorId: string; seasonId: string };
@@ -25,10 +27,10 @@ export type GetSeasonOutput = {
     totalXp: number;
     memberCount: number;
     leaderUserId: string | null;
+    leaderMemberId: string | null;
+    leaderName: string | null;
   }[];
 };
-
-const CREST_URL_TTL_SECONDS = 600;
 
 export class GetSeasonUseCase {
   constructor(
@@ -36,6 +38,7 @@ export class GetSeasonUseCase {
     private readonly clans: ClanRepository,
     private readonly members: SeasonMemberRepository,
     private readonly storage: ObjectStorage,
+    private readonly users: UserDirectory,
   ) {}
 
   async execute(input: GetSeasonInput): Promise<GetSeasonOutput> {
@@ -50,6 +53,15 @@ export class GetSeasonUseCase {
       this.clans.findBySeason(season.id),
       this.members.findBySeason(season.id),
     ]);
+    const leaders = clans.flatMap((clan) =>
+      members.filter((m) => m.clanId.equals(clan.id) && m.isWeeklyLeader),
+    );
+    const leaderNames = new Map(
+      (await this.users.findManyByIds(leaders.map((m) => m.userId.value))).map((u) => [
+        u.id,
+        u.name,
+      ]),
+    );
     return {
       seasonId: season.id.value,
       name: season.name.value,
@@ -62,16 +74,17 @@ export class GetSeasonUseCase {
       clans: await Promise.all(
         clans.map(async (clan) => {
           const clanMembers = members.filter((m) => m.clanId.equals(clan.id));
+          const leader = clanMembers.find((m) => m.isWeeklyLeader);
           return {
             clanId: clan.id.value,
             name: clan.name.value,
             colorHex: clan.colorHex.value,
-            crestUrl: clan.crestKey
-              ? await this.storage.presignGet(clan.crestKey.value, CREST_URL_TTL_SECONDS)
-              : null,
+            crestUrl: await resolveCrestUrl(this.storage, clan.crestKey),
             totalXp: clan.totalXp,
             memberCount: clanMembers.length,
-            leaderUserId: clanMembers.find((m) => m.isWeeklyLeader)?.userId.value ?? null,
+            leaderUserId: leader?.userId.value ?? null,
+            leaderMemberId: leader?.id.value ?? null,
+            leaderName: leader ? (leaderNames.get(leader.userId.value) ?? null) : null,
           };
         }),
       ),

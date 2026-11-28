@@ -72,6 +72,9 @@ export async function submitQuest(
     now,
     memberSuspended: member.redCardUntil !== null && member.redCardUntil.getTime() > now.getTime(),
     memberIsWeeklyLeader: member.isWeeklyLeader,
+    clanHasLeader:
+      expected !== 'CLAN_COLLECTIVE' ||
+      (await deps.seasons.clanHasLeader(season.id, member.clanId)),
     hasActiveSubmission: active !== null,
   });
   switch (eligibility.blockReason) {
@@ -81,6 +84,11 @@ export async function submitQuest(
       throw new ConflictError('SEASON_NOT_ACTIVE', 'Season is not active');
     case 'MEMBER_SUSPENDED':
       throw new ForbiddenError('MEMBER_SUSPENDED', 'You are suspended by a red card');
+    case 'CLAN_WITHOUT_LEADER':
+      throw new ForbiddenError(
+        'CLAN_WITHOUT_LEADER',
+        'Your clan has no weekly leader; ask the organizer to assign one',
+      );
     case 'NOT_WEEKLY_LEADER':
       throw new ForbiddenError(
         'NOT_WEEKLY_LEADER',

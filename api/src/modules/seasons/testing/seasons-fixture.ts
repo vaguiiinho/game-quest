@@ -1,4 +1,5 @@
 import { FakeObjectStorage, FixedClock, PassthroughUnitOfWork } from '../../../shared/testing';
+import type { AccountStatusName, UserRole } from '../../../shared/domain/roles';
 import { UniqueEntityId } from '../../../shared/domain/value-objects/unique-entity-id.vo';
 import { ActivateSeasonUseCase } from '../application/use-cases/activate-season.use-case';
 import { CloseSeasonUseCase } from '../application/use-cases/close-season.use-case';
@@ -9,6 +10,7 @@ import { GetSeasonResultsUseCase } from '../application/use-cases/get-season-res
 import { GetSeasonUseCase } from '../application/use-cases/get-season.use-case';
 import { ListMembersUseCase } from '../application/use-cases/list-members.use-case';
 import { ListSeasonsUseCase } from '../application/use-cases/list-seasons.use-case';
+import { RequestCrestUploadUseCase } from '../application/use-cases/request-crest-upload.use-case';
 import { RemoveMemberUseCase } from '../application/use-cases/remove-member.use-case';
 import { UpdateClanUseCase } from '../application/use-cases/update-clan.use-case';
 import { UpdateSeasonUseCase } from '../application/use-cases/update-season.use-case';
@@ -36,12 +38,13 @@ export function buildSeasonsFixture() {
   const uow = new PassthroughUnitOfWork();
 
   const addUser = (
-    role: 'ORGANIZER' | 'PARTICIPANT',
+    role: UserRole,
     name: string,
+    status: AccountStatusName = 'ACTIVE',
   ): { id: string; email: string } => {
     const id = UniqueEntityId.create().value;
     const email = `${name.toLowerCase()}@x.com`;
-    users.add({ id, name, email, role, rank: 'NOVICE', avatarConfigJson: '{}' });
+    users.add({ id, name, email, role, status, rank: 'NOVICE', avatarConfigJson: '{}' });
     return { id, email };
   };
 
@@ -61,22 +64,23 @@ export function buildSeasonsFixture() {
     updateSeason: new UpdateSeasonUseCase(seasons, scheduler),
     activateSeason: new ActivateSeasonUseCase(seasons, clans, members, scheduler, clock),
     closeSeason: new CloseSeasonUseCase(seasons, clans, results, highlights, scheduler, uow, clock),
-    listSeasons: new ListSeasonsUseCase(seasons, members, users),
-    getSeason: new GetSeasonUseCase(seasons, clans, members, storage),
-    createClan: new CreateClanUseCase(seasons, clans),
-    updateClan: new UpdateClanUseCase(seasons, clans),
+    listSeasons: new ListSeasonsUseCase(seasons, clans, members, users),
+    getSeason: new GetSeasonUseCase(seasons, clans, members, storage, users),
+    createClan: new CreateClanUseCase(seasons, clans, storage),
+    updateClan: new UpdateClanUseCase(seasons, clans, storage),
     enrollMember: new EnrollMemberUseCase(seasons, clans, members, users, clock),
     removeMember: new RemoveMemberUseCase(seasons, members),
     listMembers: new ListMembersUseCase(seasons, members, users),
-    getResults: new GetSeasonResultsUseCase(seasons, members, results),
+    getResults: new GetSeasonResultsUseCase(seasons, members, results, clans, storage),
+    requestCrestUpload: new RequestCrestUploadUseCase(seasons, storage, clock),
     access: new SeasonAccessService(seasons, members),
   };
 }
 
 export type SeasonsFixture = ReturnType<typeof buildSeasonsFixture>;
 
-/** Cenario pronto: organizador, temporada DRAFT, 2 clas e 1 participante em cada. */
-export async function seedDraftSeason(f: SeasonsFixture) {
+/** Cenario pronto: organizador, temporada DRAFT, 2 clas e 1 participante em cada (lideres por padrao, R18'). */
+export async function seedDraftSeason(f: SeasonsFixture, opts: { leaders?: boolean } = {}) {
   const organizer = f.addUser('ORGANIZER', 'Org');
   const ana = f.addUser('PARTICIPANT', 'Ana');
   const bia = f.addUser('PARTICIPANT', 'Bia');
@@ -110,6 +114,10 @@ export async function seedDraftSeason(f: SeasonsFixture) {
     clanId: dragao,
     participantEmail: bia.email,
   });
+  if (opts.leaders ?? true) {
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(a.memberId), true);
+    await f.members.setWeeklyLeader(UniqueEntityId.restore(b.memberId), true);
+  }
   return {
     organizer,
     ana,
