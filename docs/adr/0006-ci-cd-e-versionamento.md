@@ -28,7 +28,7 @@ Workflow único `.github/workflows/ci-cd.yml`:
 ## Pré-requisitos na VPS (uma vez)
 1. Docker Engine + plugin Compose v2; `curl`; usuário `VPS_USER` no grupo `docker`.
 2. Nginx compartilhado no ar, ligado à rede docker externa `projects-deploy-proxy` e com `/etc/nginx/includes/proxy.conf`. O compose do game-quest não sobe Nginx próprio: `api`, `web` e `minio` entram nessa rede com os aliases `game-quest-*`.
-3. Nginx e certificado (manual, uma vez): copiar `deploy/nginx/templates/gamequest.conf.template` (só HTTP, com `/.well-known/acme-challenge/`) renderizado para o diretório de templates ativo do Nginx, recarregar, emitir o certificado com o certbot da infra (`--webroot -w /var/www/certbot -d <dominio>`) e então trocar pelo `deploy/nginx/templates-ssl/gamequest.conf.template` e recarregar.
+3. Nginx e certificado (manual, uma vez): copiar `deploy/nginx/templates/game-quest.conf.template` (só HTTP, com `/.well-known/acme-challenge/`) renderizado para `/root/projects/infra/nginx/templates-ssl/` (montado em `/etc/nginx/templates` do `projects-nginx`), recarregar, emitir o certificado com o certbot da infra (`--webroot -w /var/www/certbot -d <dominio>`) e então trocar pelo `deploy/nginx/templates-ssl/game-quest.conf.template` e recarregar.
 4. `cd $VPS_PATH && cp .example.env .env && chmod 600 .env` e trocar os valores `TROQUE-*` (o deploy recusa enquanto existirem). `IMAGE_TAG` e `DOCKERHUB_NAMESPACE` são gravados automaticamente pelo deploy.
 5. Seed do organizador inicial (uma vez, após o primeiro deploy):
    `docker compose exec api node dist/seed.js` (com `SEED_ORGANIZER_EMAIL`/`SEED_ORGANIZER_PASSWORD` no `.env`).

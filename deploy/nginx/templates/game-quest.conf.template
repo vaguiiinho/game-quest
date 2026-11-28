@@ -1,3 +1,7 @@
+# game-quest no Nginx compartilhado — HTTP (bootstrap para emitir o certificado via ACME).
+# Referencia da config manual: copiar para /root/projects/infra/nginx/templates-ssl/game-quest.conf.template
+# (montado em /etc/nginx/templates) e aplicar com:
+#   docker exec projects-nginx sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh && nginx -t && nginx -s reload'
 server {
   listen 80;
   server_name ${GAME_QUEST_HOST};
@@ -21,7 +25,9 @@ server {
 
   # Evidencias/avatares no MinIO via presigned URL (path-style: /<bucket>/<chave>).
   # Host original e obrigatorio: faz parte da assinatura SigV4.
-  location /bucket/ {
+  # Caminho = S3_BUCKET do .env (gamequest-uploads).
+  location /gamequest-uploads/ {
+    client_max_body_size 12m; # evidencia: max 10 MB
     proxy_pass http://game-quest-minio:9000;
     include /etc/nginx/includes/proxy.conf;
   }

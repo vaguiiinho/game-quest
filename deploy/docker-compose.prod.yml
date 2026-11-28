@@ -1,7 +1,7 @@
 # Compose de PRODUCAO (VPS). O CD copia este arquivo para $VPS_PATH/docker-compose.yml.
 # Usa as imagens publicadas no Docker Hub. O Nginx NAO faz parte deste compose: o Nginx
 # compartilhado da VPS (rede externa `projects-deploy-proxy`) recebe o server block de
-# deploy/nginx/gamequest.conf.template e encaminha para os aliases game-quest-*.
+# deploy/nginx/templates-ssl/game-quest.conf.template (config manual) e encaminha para os aliases game-quest-*.
 # IMAGE_TAG e DOCKERHUB_NAMESPACE sao gravados no .env pelo deploy/deploy-remote.sh.
 name: game-quest
 

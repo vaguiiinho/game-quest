@@ -41,7 +41,8 @@
 - `EvidenceKey`: normalizar para minúsculas.
 - `api/Dockerfile` runtime sem devDependencies; token Docker Hub somente leitura na VPS.
 - Cobertura do web (~46%): organizer/auth/Toast/Modal; e2e de browser (Playwright) para CA1/CA3.
-- TLS na VPS (proxy à frente do nginx) — ver ADR 0006.
+- ~~TLS na VPS~~ feito (ver "Deploy em produção").
+- Confirmar renovação automática do certificado (expira 2027-02-26).
 
 ## Estado final dos testes
 | Comando | Status |
@@ -54,3 +55,12 @@
 | `npm run build` (nest + next) | PASS |
 
 Baseline: repo sem código (commit `2f159cc`) — sem falhas pré-existentes.
+
+## Deploy em produção (2026-11-28)
+Primeiro deploy em `https://gamequest.kangaroo-tech.net`, atrás do Nginx compartilhado da VPS (`projects-nginx`, rede `projects-deploy-proxy`).
+
+- v1.0.0 → v1.0.6: falhas de deploy por `.env` ausente/desatualizado, rate limit de SSH (resolvido com multiplexação no CI) e tentativas de publicar templates no Nginx com caminhos incorretos.
+- Decisão: config do Nginx e certificado ficam **manuais** (uma vez); o CD só faz `compose up`, healthcheck da api e `nginx -t && nginx -s reload` (v1.0.7).
+- Config ativa: `/root/projects/infra/nginx/templates-ssl/game-quest.conf.template` (referência em `deploy/nginx/templates-ssl/`). Certificado Let's Encrypt via certbot da infra (webroot).
+- Smoke: HTTP→HTTPS 301, `/api/health` 200, `/socket.io` polling 200, upload assinado de 5 MB ao MinIO via `/gamequest-uploads/` OK.
+- Pendente: seed do organizer (`docker compose exec api node dist/seed.js`) e teste ponta a ponta pelo navegador.
