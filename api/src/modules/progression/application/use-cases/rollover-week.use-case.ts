@@ -81,12 +81,10 @@ export class RolloverWeekUseCase {
         const changed = (current?.id.value ?? null) !== elected.memberId;
         if (changed) {
           if (current) {
-            current.setLeader(false);
-            await this.members.save(current);
+            await this.members.setWeeklyLeader(current.id, false);
           }
           if (winner) {
-            winner.setLeader(true);
-            await this.members.save(winner);
+            await this.members.setWeeklyLeader(winner.id, true);
           }
         }
         await this.counters.resetWeeklyForClan(clan.id.value);

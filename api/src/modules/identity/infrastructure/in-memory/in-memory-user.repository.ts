@@ -1,8 +1,8 @@
-import { ConflictError } from '../../../../shared/domain/errors/domain-error';
+import { ConflictError, NotFoundError } from '../../../../shared/domain/errors/domain-error';
 import type { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { UserRepository } from '../../application/ports/user.repository';
 import type { Email } from '../../domain/email.vo';
-import type { User } from '../../domain/user.entity';
+import { type AvatarConfigData, User } from '../../domain/user.entity';
 
 export class InMemoryUserRepository implements UserRepository {
   readonly items = new Map<string, User>();
@@ -28,6 +28,31 @@ export class InMemoryUserRepository implements UserRepository {
     if (clash && !clash.id.equals(user.id)) {
       throw new ConflictError('EMAIL_ALREADY_IN_USE', 'E-mail already in use');
     }
+    const stored = this.items.get(user.id.value);
+    if (stored && stored !== user) {
+      // espelha o Prisma: update preserva historicalXp/rank/avatarConfig persistidos
+      this.items.set(
+        user.id.value,
+        User.restore(user.id, {
+          name: user.name,
+          email: user.email,
+          passwordHash: user.passwordHash,
+          role: user.role,
+          historicalXp: stored.historicalXp,
+          rank: stored.rank,
+          avatarConfig: stored.avatarConfig,
+          createdAt: stored.createdAt,
+        }),
+      );
+      return;
+    }
     this.items.set(user.id.value, user);
+  }
+
+  async updateAvatar(id: UniqueEntityId, config: AvatarConfigData): Promise<void> {
+    const stored = this.items.get(id.value);
+    if (!stored) throw new NotFoundError('USER_NOT_FOUND', 'User not found');
+    stored.changeAvatar(config);
+    await Promise.resolve();
   }
 }

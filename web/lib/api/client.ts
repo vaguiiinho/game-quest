@@ -1,4 +1,5 @@
 import 'server-only';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { messageForCode } from '@/lib/errors/messages';
 import { getToken } from '@/lib/session';
@@ -33,18 +34,35 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return url.toString();
 }
 
+/**
+ * IP do cliente final (definido pelo Nginx em X-Real-IP = $remote_addr; fallback: 1o item do
+ * X-Forwarded-For). Repassado à API para rate limit por IP. Fora de request scope => undefined.
+ */
+export async function getClientIp(): Promise<string | undefined> {
+  try {
+    const h = await headers();
+    const real = h.get('x-real-ip')?.trim();
+    if (real) return real;
+    return h.get('x-forwarded-for')?.split(',')[0]?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Chamada à API com Bearer do cookie httpOnly. Nunca lança: devolve ApiResult. */
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const reqHeaders: Record<string, string> = { Accept: 'application/json' };
   if (opts.auth !== false) {
     const token = await getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (token) reqHeaders.Authorization = `Bearer ${token}`;
   }
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const clientIp = await getClientIp();
+  if (clientIp) reqHeaders['X-Forwarded-For'] = clientIp;
+  if (opts.body !== undefined) reqHeaders['Content-Type'] = 'application/json';
   try {
     const res = await fetch(buildUrl(path, opts.query), {
       method: opts.method ?? 'GET',
-      headers,
+      headers: reqHeaders,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store',
     });

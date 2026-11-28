@@ -233,6 +233,13 @@ export class PrismaSeasonMemberRepository implements SeasonMemberRepository {
     });
   }
 
+  async setWeeklyLeader(id: UniqueEntityId, isLeader: boolean): Promise<void> {
+    await this.host.client.seasonMember.update({
+      where: { id: id.value },
+      data: { isWeeklyLeader: isLeader },
+    });
+  }
+
   async remove(id: UniqueEntityId): Promise<void> {
     await this.host.client.seasonMember.delete({ where: { id: id.value } });
   }

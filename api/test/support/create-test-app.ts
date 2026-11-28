@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { AuthThrottlerGuard } from '../../src/modules/identity/presentation/auth-throttler.guard';
 import { AppModule } from '../../src/app.module';
 import { PASSWORD_HASHER } from '../../src/modules/identity/application/ports/password-hasher.port';
 import { USER_REPOSITORY } from '../../src/modules/identity/application/ports/user.repository';
@@ -80,6 +80,8 @@ export type TestApp = {
 export type TestAppOptions = {
   /** `true` mantem o `SocketIoRealtimeNotifier`/gateway reais (testes de Socket.IO). */
   realRealtime?: boolean;
+  /** `true` mantem o `AuthThrottlerGuard` real (testes de rate limit). */
+  realThrottler?: boolean;
 };
 
 /** Sobe a AppModule completa com repositorios em memoria (sem Postgres/Redis/MinIO). */
@@ -135,9 +137,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .overrideProvider(WEEKLY_LEADER_LOG_REPOSITORY)
     .useValue(logs)
     .overrideProvider(CLAN_QUEST_BONUS_REPOSITORY)
-    .useValue(bonuses)
-    .overrideGuard(ThrottlerGuard)
-    .useValue({ canActivate: () => true });
+    .useValue(bonuses);
+  if (!options.realThrottler) builder.overrideGuard(AuthThrottlerGuard).useValue({ canActivate: () => true });
+    
   if (!options.realRealtime) builder.overrideProvider(REALTIME_NOTIFIER).useValue(notifier);
   const moduleRef = await builder.compile();
 

@@ -1,7 +1,8 @@
 import { beforeEach, vi } from 'vitest';
 
 const cookieStore = { get: vi.fn() };
-vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
+const headerStore = { get: vi.fn() };
+vi.mock('next/headers', () => ({ cookies: async () => cookieStore, headers: async () => headerStore }));
 const redirect = vi.fn((url: string) => {
   void url;
   throw new Error('NEXT_REDIRECT');
@@ -18,6 +19,7 @@ beforeEach(() => {
   redirect.mockClear();
   vi.stubGlobal('fetch', fetchMock);
   cookieStore.get.mockReturnValue({ value: 'tok123' });
+  headerStore.get.mockReturnValue(null);
 });
 
 describe('apiRequest', () => {
@@ -35,6 +37,19 @@ describe('apiRequest', () => {
     await apiRequest('/auth/login', { method: 'POST', body: { a: 1 }, auth: false });
     expect(fetchMock.mock.calls[0]![1].headers.Authorization).toBeUndefined();
     expect(fetchMock.mock.calls[0]![1].headers['Content-Type']).toBe('application/json');
+  });
+
+  it('forwards the client IP (x-real-ip, else first x-forwarded-for) as X-Forwarded-For', async () => {
+    fetchMock.mockResolvedValue(json(200, {}));
+    headerStore.get.mockImplementation((n: string) => (n === 'x-real-ip' ? '203.0.113.7' : '1.1.1.1'));
+    await apiRequest('/auth/login', { method: 'POST', body: {}, auth: false });
+    expect(fetchMock.mock.calls[0]![1].headers['X-Forwarded-For']).toBe('203.0.113.7');
+    headerStore.get.mockImplementation((n: string) => (n === 'x-forwarded-for' ? '198.51.100.2, 10.0.0.1' : null));
+    await apiRequest('/auth/login', { method: 'POST', body: {}, auth: false });
+    expect(fetchMock.mock.calls[1]![1].headers['X-Forwarded-For']).toBe('198.51.100.2');
+    headerStore.get.mockReturnValue(null);
+    await apiRequest('/auth/login', { method: 'POST', body: {}, auth: false });
+    expect(fetchMock.mock.calls[2]![1].headers['X-Forwarded-For']).toBeUndefined();
   });
 
   it('maps domain error codes to pt-BR messages', async () => {

@@ -85,6 +85,10 @@ export class InMemorySeasonMemberRepository implements SeasonMemberRepository {
     this.items.set(member.id.value, member);
     return Promise.resolve();
   }
+  setWeeklyLeader(id: UniqueEntityId, isLeader: boolean): Promise<void> {
+    this.items.get(id.value)?.setLeader(isLeader);
+    return Promise.resolve();
+  }
   remove(id: UniqueEntityId): Promise<void> {
     this.items.delete(id.value);
     return Promise.resolve();

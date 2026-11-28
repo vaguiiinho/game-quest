@@ -62,12 +62,10 @@ export class AssignWeeklyLeaderUseCase {
       );
       for (const m of clanMembers) {
         if (m.isWeeklyLeader && !m.id.equals(target.id)) {
-          m.setLeader(false);
-          await this.members.save(m);
+          await this.members.setWeeklyLeader(m.id, false);
         }
       }
-      target.setLeader(true);
-      await this.members.save(target);
+      await this.members.setWeeklyLeader(target.id, true);
       await this.logs.add(
         WeeklyLeaderLog.createManual({
           seasonId: season.id,

@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { AuthThrottlerGuard } from '../src/modules/identity/presentation/auth-throttler.guard';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { ExpireRedCardUseCase } from '../src/modules/arbitration/application/use-cases/expire-red-card.use-case';
@@ -46,7 +46,7 @@ maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
       .useValue(new FakeObjectStorage())
       .overrideProvider(REALTIME_NOTIFIER)
       .useValue(notifier)
-      .overrideGuard(ThrottlerGuard)
+      .overrideGuard(AuthThrottlerGuard)
       .useValue({ canActivate: () => true })
       .compile();
     app = moduleRef.createNestApplication();

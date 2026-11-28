@@ -55,14 +55,18 @@ export class PrismaUserRepository implements UserRepository {
       email: user.email.value,
       passwordHash: user.passwordHash.value,
       role: user.role,
-      historicalXp: user.historicalXp,
-      rank: user.rank.value,
-      avatarConfig: user.avatarConfig as unknown as Prisma.InputJsonValue,
     };
     try {
       await this.host.client.user.upsert({
         where: { id: user.id.value },
-        create: { id: user.id.value, ...data, createdAt: user.createdAt },
+        create: {
+          id: user.id.value,
+          ...data,
+          historicalXp: user.historicalXp,
+          rank: user.rank.value,
+          avatarConfig: user.avatarConfig,
+          createdAt: user.createdAt,
+        },
         update: data,
       });
     } catch (error) {
@@ -71,5 +75,12 @@ export class PrismaUserRepository implements UserRepository {
       }
       throw error;
     }
+  }
+
+  async updateAvatar(id: UniqueEntityId, config: AvatarConfigData): Promise<void> {
+    await this.host.client.user.update({
+      where: { id: id.value },
+      data: { avatarConfig: config },
+    });
   }
 }

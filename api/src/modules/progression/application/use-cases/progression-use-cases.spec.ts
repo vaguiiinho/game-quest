@@ -1,4 +1,5 @@
 import { buildGame, type Game, type Player } from '../../../../testing/game-fixture';
+import { SeasonMember } from '../../../seasons/domain/season-member.entity';
 import { XpAwarder } from '../xp-awarder';
 
 const DAY = 86_400_000;
@@ -740,5 +741,62 @@ describe('GetXpLedgerUseCase', () => {
     await expect(g.getLedger.execute({ ...base, memberId: g.newId() })).rejects.toMatchObject({
       code: 'FORBIDDEN_SEASON_SCOPE',
     });
+  });
+});
+
+describe('leader changes do not overwrite concurrent card state (lost update)', () => {
+  const staleCopy = (m: SeasonMember): SeasonMember =>
+    SeasonMember.restore(m.id, {
+      seasonId: m.seasonId,
+      userId: m.userId,
+      clanId: m.clanId,
+      seasonXp: m.seasonXp,
+      weeklyXp: m.weeklyXp,
+      isWeeklyLeader: m.isWeeklyLeader,
+      yellowCardPending: false,
+      redCardUntil: null,
+      joinedAt: m.joinedAt,
+    });
+
+  it('rollover only flips is_weekly_leader', async () => {
+    const g = await buildGame();
+    await assign(g, g.ana);
+    await g.adjustXp.execute({
+      actorId: g.organizer.id.value,
+      seasonId: g.seasonId,
+      target: 'MEMBER',
+      targetId: g.caio.member.id.value,
+      delta: 20,
+      reason: 'Bonus por participacao',
+    });
+    memberOf(g, g.ana).receiveYellowCard(); // emitido apos o snapshot do rollover
+    memberOf(g, g.caio).receiveYellowCard();
+    const real = g.members.findBySeason.bind(g.members);
+    jest.spyOn(g.members, 'findBySeason').mockImplementation(async (id) =>
+      (await real(id)).map(staleCopy),
+    );
+    const saveSpy = jest.spyOn(g.members, 'save');
+    await g.rollover.execute({ seasonId: g.seasonId });
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(memberOf(g, g.caio).isWeeklyLeader).toBe(true);
+    expect(memberOf(g, g.ana).isWeeklyLeader).toBe(false);
+    expect(memberOf(g, g.caio).yellowCardPending).toBe(true);
+    expect(memberOf(g, g.ana).yellowCardPending).toBe(true);
+  });
+
+  it('manual assignment only flips is_weekly_leader', async () => {
+    const g = await buildGame();
+    await assign(g, g.ana);
+    memberOf(g, g.ana).receiveYellowCard();
+    memberOf(g, g.caio).receiveYellowCard();
+    const real = g.members.findBySeason.bind(g.members);
+    jest.spyOn(g.members, 'findBySeason').mockImplementation(async (id) =>
+      (await real(id)).map(staleCopy),
+    );
+    await assign(g, g.caio);
+    expect(memberOf(g, g.caio).isWeeklyLeader).toBe(true);
+    expect(memberOf(g, g.ana).isWeeklyLeader).toBe(false);
+    expect(memberOf(g, g.ana).yellowCardPending).toBe(true);
+    expect(memberOf(g, g.caio).yellowCardPending).toBe(true);
   });
 });

@@ -31,8 +31,7 @@ export class UpdateAvatarUseCase {
       },
       user.rank,
     );
-    user.changeAvatar(config.value);
-    await this.users.save(user);
-    return { avatarConfigJson: JSON.stringify(user.avatarConfig) };
+    await this.users.updateAvatar(user.id, config.value);
+    return { avatarConfigJson: JSON.stringify(config.value) };
   }
 }

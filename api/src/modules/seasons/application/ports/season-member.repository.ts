@@ -18,6 +18,8 @@ export interface SeasonMemberRepository {
    * (contadores so mudam por UPDATE atomico na parte B).
    */
   save(member: SeasonMember): Promise<void>;
+  /** Atualiza SOMENTE `is_weekly_leader` (nao sobrescreve cartoes nem contadores). */
+  setWeeklyLeader(id: UniqueEntityId, isLeader: boolean): Promise<void>;
   remove(id: UniqueEntityId): Promise<void>;
 }
 

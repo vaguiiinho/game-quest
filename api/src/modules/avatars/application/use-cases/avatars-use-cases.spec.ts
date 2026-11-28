@@ -1,3 +1,5 @@
+import { PlayerRank } from '../../../identity/domain/player-rank.vo';
+import { User } from '../../../identity/domain/user.entity';
 import { buildGame } from '../../../../testing/game-fixture';
 
 const config = (over: object = {}) => ({
@@ -44,6 +46,35 @@ describe('avatar use cases', () => {
       body: 'body-03',
       hair: 'hair-05',
     });
+  });
+
+  it('never overwrites historicalXp/rank persisted by the XP counters (lost update)', async () => {
+    const g = await buildGame();
+    const id = g.ana.user.id;
+    const stale = User.restore(id, {
+      name: g.ana.user.name,
+      email: g.ana.user.email,
+      passwordHash: g.ana.user.passwordHash,
+      role: g.ana.user.role,
+      historicalXp: 0,
+      rank: PlayerRank.fromHistoricalXp(0),
+      avatarConfig: g.ana.user.avatarConfig,
+      createdAt: g.ana.user.createdAt,
+    });
+    await g.approveAs(await g.submit(g.ana, await g.newQuest({ baseXp: 1000 })));
+    const stored = g.users.items.get(id.value)!;
+    const { historicalXp, rank } = stored;
+    expect(historicalXp).toBeGreaterThan(0);
+
+    await g.users.save(stale); // snapshot antigo
+    expect(g.users.items.get(id.value)!.historicalXp).toBe(historicalXp);
+    expect(g.users.items.get(id.value)!.rank.value).toBe(rank.value);
+
+    await g.updateAvatar.execute({ actorId: id.value, ...config() });
+    const after = g.users.items.get(id.value)!;
+    expect(after.historicalXp).toBe(historicalXp);
+    expect(after.rank.value).toBe(rank.value);
+    expect(after.avatarConfig.body).toBe('body-03');
   });
 
   it('rejects unknown items (ITEM_NOT_FOUND), locked items (ITEM_LOCKED) and unknown users', async () => {
