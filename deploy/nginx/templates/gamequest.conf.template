@@ -1,6 +1,3 @@
-# game-quest somente HTTP (bootstrap antes do certificado / emissao via ACME).
-# O deploy-remote.sh troca ${GAME_QUEST_HOST} e ${GAME_QUEST_S3_BUCKET} pelos valores do .env
-# e grava SOMENTE $NGINX_INFRA_DIR/templates/gamequest.conf.template.
 server {
   listen 80;
   server_name ${GAME_QUEST_HOST};
@@ -19,31 +16,14 @@ server {
   # Socket.IO (polling + upgrade para WebSocket). Cookie de sessao chega por ser mesma origem.
   location /socket.io/ {
     proxy_pass http://game-quest-api:3001;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-    proxy_buffering off;
+    include /etc/nginx/includes/proxy.conf;
   }
 
   # Evidencias/avatares no MinIO via presigned URL (path-style: /<bucket>/<chave>).
   # Host original e obrigatorio: faz parte da assinatura SigV4.
-  location ^~ /${GAME_QUEST_S3_BUCKET}/ {
+  location /bucket/ {
     proxy_pass http://game-quest-minio:9000;
-    proxy_http_version 1.1;
-    proxy_set_header Host $http_host;
-    proxy_set_header Connection "";
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    client_max_body_size 12m; # evidencia: max 10 MB
-    proxy_request_buffering off;
-    proxy_buffering off;
+    include /etc/nginx/includes/proxy.conf;
   }
 
   location / {

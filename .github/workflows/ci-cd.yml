@@ -161,12 +161,9 @@ jobs:
             ServerAliveInterval 30
           EOF
 
-      - name: Enviar compose, templates nginx, .example.env e script de deploy
+      - name: Enviar compose, .example.env e script de deploy
         run: |
-          ssh vps "mkdir -p '${VPS_PATH}/nginx/templates' '${VPS_PATH}/nginx/templates-ssl' && rm -f '${VPS_PATH}/nginx/gamequest.conf.template'"
           scp deploy/docker-compose.prod.yml "vps:${VPS_PATH}/docker-compose.yml"
-          scp deploy/nginx/templates/gamequest.conf.template "vps:${VPS_PATH}/nginx/templates/gamequest.conf.template"
-          scp deploy/nginx/templates-ssl/gamequest.conf.template "vps:${VPS_PATH}/nginx/templates-ssl/gamequest.conf.template"
           scp deploy/.example.env "vps:${VPS_PATH}/.example.env"
           scp deploy/deploy-remote.sh "vps:${VPS_PATH}/deploy-remote.sh"
 
@@ -180,10 +177,8 @@ jobs:
       - name: Atualizar containers
         env:
           DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
-          PATH_TEMPLATE: ${{ secrets.PATH_TEMPLATE }}
-          PATH_TEMPLATE_SSL: ${{ secrets.PATH_TEMPLATE_SSL }}
         run: |
-          ssh vps "DEPLOY_PATH='${VPS_PATH}' IMAGE_TAG='${VERSION}' DOCKERHUB_NAMESPACE='${DOCKER_HUB_USERNAME}' PATH_TEMPLATE='${PATH_TEMPLATE}' PATH_TEMPLATE_SSL='${PATH_TEMPLATE_SSL}' bash '${VPS_PATH}/deploy-remote.sh'"
+          ssh vps "DEPLOY_PATH='${VPS_PATH}' IMAGE_TAG='${VERSION}' DOCKERHUB_NAMESPACE='${DOCKER_HUB_USERNAME}' bash '${VPS_PATH}/deploy-remote.sh'"
           echo "Deploy de $VERSION concluido" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Limpar chave SSH
