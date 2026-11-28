@@ -154,6 +154,11 @@ jobs:
             IdentityFile ~/.ssh/id_deploy
             IdentitiesOnly yes
             StrictHostKeyChecking yes
+            # Uma unica conexao TCP para todos os ssh/scp do job (evita rate limit do sshd/ufw).
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-%r@%h-%p
+            ControlPersist 10m
+            ServerAliveInterval 30
           EOF
 
       - name: Enviar compose, template nginx, .example.env e script de deploy
@@ -180,4 +185,6 @@ jobs:
 
       - name: Limpar chave SSH
         if: always()
-        run: rm -f ~/.ssh/id_deploy
+        run: |
+          ssh -O exit vps 2>/dev/null || true
+          rm -f ~/.ssh/id_deploy

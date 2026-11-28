@@ -14,7 +14,7 @@ if [[ ! -f .env ]]; then
   echo "ERRO: $DEPLOY_PATH/.env nao existe. Crie-o com: cp .example.env .env (e troque as senhas)." >&2
   exit 1
 fi
-if grep -q 'TROQUE' .env; then
+if grep -Eq '^[^#]*=.*TROQUE' .env; then
   echo "ERRO: $DEPLOY_PATH/.env ainda tem valores TROQUE-*. Defina as senhas antes do deploy." >&2
   exit 1
 fi
