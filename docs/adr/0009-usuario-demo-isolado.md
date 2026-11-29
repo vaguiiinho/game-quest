@@ -24,3 +24,6 @@ Queremos uma conta compartilhada para demonstrar o app. Ela não pode ver nem al
 - O verificador de JWT (API) e o `isUserRole` (web) precisam conhecer `DEMO`, sob pena de 401 geral ou loop de login.
 - **Ledger permanece append-only (ADR 0004, R16)**: o reset nunca apaga `xp_ledger_entries` (o trigger do banco também impede). Pelas invariantes acima o demo não gera lançamentos; se existir algum, o reset é `DEMO_RESET_UNSAFE` e nada é alterado.
 - O reset encerra a sessão ativa do demo (401 `ACCOUNT_INACTIVE` → login).
+
+## Adendo (2026-11-29): credenciais públicas na tela de login
+As credenciais da conta demo são exibidas na tela de login (`web/features/auth/DemoAccess.tsx`), junto com o aviso da exclusão diária às 03:00 (Brasília). A conta é isolada (allowlist de 3 rotas) e recriada todo dia, então expor a senha é aceitável. Ao trocar os secrets `SEED_DEMO_EMAIL`/`SEED_DEMO_PASSWORD` do environment `production`, atualize `DEMO_ACCOUNT` no mesmo commit e rode o workflow "Reset demo".
