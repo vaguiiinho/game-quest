@@ -25,9 +25,13 @@ export type AvatarConfigData = {
   marking: string | null;
   headwear: string | null;
   cape: string | null;
+  /** V1.3 (R28'): `#RRGGBB`, id raro `ec-*` (olhos). */
+  eyeColor: string;
+  /** V1.3: `'clan'`, `#RRGGBB` ou id raro `cc-*`. */
+  clothColor: string;
 };
 
-/** Completa configs gravadas na V1 (6 campos) com os defaults da V1.1 (D11/R28). */
+/** Completa configs gravadas na V1 (6) / V1.1 (10) com os defaults (D11/R28/D7 V1.3). */
 export function normalizeAvatarConfig(raw: Partial<AvatarConfigData>): AvatarConfigData {
   return {
     body: raw.body ?? DEFAULT_AVATAR_CONFIG.body,
@@ -40,6 +44,8 @@ export function normalizeAvatarConfig(raw: Partial<AvatarConfigData>): AvatarCon
     marking: raw.marking ?? null,
     headwear: raw.headwear ?? null,
     cape: raw.cape ?? null,
+    eyeColor: raw.eyeColor ?? DEFAULT_AVATAR_CONFIG.eyeColor,
+    clothColor: raw.clothColor ?? DEFAULT_AVATAR_CONFIG.clothColor,
   };
 }
 
@@ -54,6 +60,8 @@ export const DEFAULT_AVATAR_CONFIG: Readonly<AvatarConfigData> = Object.freeze({
   marking: null,
   headwear: null,
   cape: null,
+  eyeColor: '#5B3A1A',
+  clothColor: 'clan',
 });
 
 type UserProps = {

@@ -25,6 +25,7 @@
   --animate-pulse-soft: pulse-soft 2.5s ease-in-out infinite;
   --animate-glow-sweep: glow-sweep 6s ease-in-out infinite;
   --animate-shine: shine 1.2s var(--ease-game) 1;
+  --animate-spark: spark 5s ease-in-out infinite;
 
   --duration-fast: 150ms;
   --duration-base: 250ms;
@@ -50,6 +51,11 @@
   @keyframes glow-sweep {
     0%, 100% { opacity: 0.6; }
     50% { opacity: 1; }
+  }
+  @keyframes spark {
+    0% { opacity: 0; transform: translateY(0); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-8px); }
   }
   @keyframes shine {
     0% { transform: translateX(-120%) skewX(-20deg); }

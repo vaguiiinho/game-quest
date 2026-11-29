@@ -236,6 +236,10 @@ export type AvatarConfig = {
   marking?: string | null;
   headwear?: string | null;
   cape?: string | null;
+  /** V1.3. `#RRGGBB` ou id raro `ec-*`. Ausente => `#5B3A1A`. */
+  eyeColor?: string;
+  /** V1.3. `'clan'`, `#RRGGBB` ou id raro `cc-*`. Ausente => `'clan'`. */
+  clothColor?: string;
 };
 export type ApproveResult = {
   submissionId: string;

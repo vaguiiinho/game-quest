@@ -43,6 +43,7 @@ const MESSAGES: Record<string, string> = {
   TARGET_NOT_IN_CLAN: 'O membro escolhido não pertence ao clã.',
   ITEM_NOT_FOUND: 'Item de avatar inexistente.',
   ITEM_LOCKED: 'Item bloqueado: patente insuficiente.',
+  INVALID_COLOR: 'Essa cor não é válida. Escolha outra.',
   ACCOUNT_PENDING_APPROVAL: 'Conta aguardando aprovação.',
   ACCOUNT_DEACTIVATED: 'Conta desativada. Fale com o administrador.',
   ACCOUNT_INACTIVE: 'Sua sessão foi encerrada: conta inativa.',

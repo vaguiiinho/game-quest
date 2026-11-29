@@ -21,6 +21,9 @@ const SLOTS = [
   'outfit',
   'accessory',
   'frame',
+  'hairColor',
+  'eyeColor',
+  'clothColor',
 ];
 const RANKS = ['NOVICE', 'EXPLORER', 'STRATEGIST', 'CHAMPION', 'LEGEND'];
 

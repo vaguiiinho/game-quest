@@ -284,6 +284,8 @@ describe('normalizeAvatarConfig (D11, R28)', () => {
       marking: null,
       headwear: null,
       cape: null,
+      eyeColor: '#5B3A1A',
+      clothColor: 'clan',
     });
     expect(normalizeAvatarConfig({}).body).toBe('body-01');
     expect(normalizeAvatarConfig({ face: 'face-03', cape: 'cape-royal' })).toMatchObject({

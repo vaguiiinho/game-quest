@@ -1,7 +1,18 @@
 import type { PlayerRankName } from '../../identity/domain/player-rank.vo';
 
 export type AvatarSlot =
-  'body' | 'hair' | 'face' | 'marking' | 'headwear' | 'cape' | 'outfit' | 'accessory' | 'frame';
+  | 'body'
+  | 'hair'
+  | 'face'
+  | 'marking'
+  | 'headwear'
+  | 'cape'
+  | 'outfit'
+  | 'accessory'
+  | 'frame'
+  | 'hairColor'
+  | 'eyeColor'
+  | 'clothColor';
 export type CatalogItem = {
   id: string;
   slot: AvatarSlot;
@@ -32,6 +43,14 @@ export const AVATAR_CATALOG: readonly CatalogItem[] = [
   { id: 'hair-09', slot: 'hair', label: 'Black power', requiredRank: 'NOVICE' },
   { id: 'hair-10', slot: 'hair', label: 'Dreads', requiredRank: 'NOVICE' },
   { id: 'hair-11', slot: 'hair', label: 'Undercut com mecha', requiredRank: 'EXPLORER' },
+  { id: 'hair-12', slot: 'hair', label: 'Desgrenhado', requiredRank: 'NOVICE' },
+  { id: 'hair-13', slot: 'hair', label: 'Franja longa', requiredRank: 'NOVICE' },
+  { id: 'hair-14', slot: 'hair', label: 'Meio preso', requiredRank: 'NOVICE' },
+  { id: 'hair-15', slot: 'hair', label: 'Tranças laterais', requiredRank: 'NOVICE' },
+  { id: 'hair-16', slot: 'hair', label: 'Coque de batalha', requiredRank: 'EXPLORER' },
+  { id: 'hair-17', slot: 'hair', label: 'Raspado com tranças', requiredRank: 'EXPLORER' },
+  { id: 'hair-18', slot: 'hair', label: 'Juba selvagem', requiredRank: 'STRATEGIST' },
+  { id: 'hair-19', slot: 'hair', label: 'Rabo alto de duelista', requiredRank: 'CHAMPION' },
   { id: 'face-01', slot: 'face', label: 'Sereno', requiredRank: 'NOVICE' },
   { id: 'face-02', slot: 'face', label: 'Determinado', requiredRank: 'NOVICE' },
   { id: 'face-03', slot: 'face', label: 'Sorridente', requiredRank: 'NOVICE' },
@@ -41,6 +60,17 @@ export const AVATAR_CATALOG: readonly CatalogItem[] = [
   { id: 'mark-scar', slot: 'marking', label: 'Cicatriz', requiredRank: 'EXPLORER' },
   { id: 'mark-war-paint', slot: 'marking', label: 'Pintura de guerra', requiredRank: 'STRATEGIST' },
   { id: 'mark-rune-glow', slot: 'marking', label: 'Runa brilhante', requiredRank: 'LEGEND' },
+  { id: 'mark-ash-paint', slot: 'marking', label: 'Pintura de cinzas', requiredRank: 'NOVICE' },
+  { id: 'mark-cheek-rune', slot: 'marking', label: 'Runa na bochecha', requiredRank: 'NOVICE' },
+  {
+    id: 'mark-brow-scar',
+    slot: 'marking',
+    label: 'Cicatriz na sobrancelha',
+    requiredRank: 'EXPLORER',
+  },
+  { id: 'mark-rune-tattoo', slot: 'marking', label: 'Tatuagem rúnica', requiredRank: 'STRATEGIST' },
+  { id: 'mark-ember-lines', slot: 'marking', label: 'Linhas de brasa', requiredRank: 'CHAMPION' },
+  { id: 'mark-star-sigil', slot: 'marking', label: 'Sigilo estelar', requiredRank: 'LEGEND' },
   { id: 'hw-hood', slot: 'headwear', label: 'Capuz', requiredRank: 'NOVICE' },
   { id: 'hw-bandana', slot: 'headwear', label: 'Bandana', requiredRank: 'NOVICE' },
   {
@@ -52,9 +82,27 @@ export const AVATAR_CATALOG: readonly CatalogItem[] = [
   { id: 'hw-circlet', slot: 'headwear', label: 'Diadema', requiredRank: 'STRATEGIST' },
   { id: 'hw-helm', slot: 'headwear', label: 'Elmo', requiredRank: 'CHAMPION' },
   { id: 'hw-legend-halo', slot: 'headwear', label: 'Halo lendário', requiredRank: 'LEGEND' },
+  { id: 'hw-leather-cap', slot: 'headwear', label: 'Gorro de couro', requiredRank: 'NOVICE' },
+  { id: 'hw-wanderer-hood', slot: 'headwear', label: 'Capuz de andarilho', requiredRank: 'NOVICE' },
+  { id: 'hw-leather-band', slot: 'headwear', label: 'Faixa de couro', requiredRank: 'NOVICE' },
+  { id: 'hw-iron-cap', slot: 'headwear', label: 'Capacete de ferro', requiredRank: 'EXPLORER' },
+  { id: 'hw-rune-hood', slot: 'headwear', label: 'Capuz rúnico', requiredRank: 'STRATEGIST' },
+  { id: 'hw-nasal-helm', slot: 'headwear', label: 'Elmo de nasal', requiredRank: 'STRATEGIST' },
+  {
+    id: 'hw-ember-circlet',
+    slot: 'headwear',
+    label: 'Diadema de brasas',
+    requiredRank: 'CHAMPION',
+  },
+  { id: 'hw-winged-helm', slot: 'headwear', label: 'Elmo alado', requiredRank: 'LEGEND' },
   { id: 'cape-traveler', slot: 'cape', label: 'Capa de viagem', requiredRank: 'EXPLORER' },
   { id: 'cape-royal', slot: 'cape', label: 'Capa real', requiredRank: 'CHAMPION' },
   { id: 'cape-legend', slot: 'cape', label: 'Capa estelar', requiredRank: 'LEGEND' },
+  { id: 'cape-short', slot: 'cape', label: 'Capa curta', requiredRank: 'NOVICE' },
+  { id: 'cape-wanderer', slot: 'cape', label: 'Capa de andarilho', requiredRank: 'NOVICE' },
+  { id: 'cape-fur-collar', slot: 'cape', label: 'Capa com gola de pele', requiredRank: 'EXPLORER' },
+  { id: 'cape-rune', slot: 'cape', label: 'Capa rúnica', requiredRank: 'STRATEGIST' },
+  { id: 'cape-ember', slot: 'cape', label: 'Capa de brasas', requiredRank: 'CHAMPION' },
   { id: 'outfit-novice', slot: 'outfit', label: 'Túnica simples', requiredRank: 'NOVICE' },
   { id: 'outfit-explorer', slot: 'outfit', label: 'Túnica de viagem', requiredRank: 'EXPLORER' },
   {
@@ -65,6 +113,17 @@ export const AVATAR_CATALOG: readonly CatalogItem[] = [
   },
   { id: 'outfit-champion', slot: 'outfit', label: 'Armadura de campeão', requiredRank: 'CHAMPION' },
   { id: 'outfit-legend', slot: 'outfit', label: 'Armadura lendária', requiredRank: 'LEGEND' },
+  { id: 'outfit-leather', slot: 'outfit', label: 'Gibão de couro', requiredRank: 'NOVICE' },
+  { id: 'outfit-padded', slot: 'outfit', label: 'Túnica acolchoada', requiredRank: 'NOVICE' },
+  { id: 'outfit-chainmail', slot: 'outfit', label: 'Cota de malha', requiredRank: 'EXPLORER' },
+  { id: 'outfit-rune-robe', slot: 'outfit', label: 'Manto rúnico', requiredRank: 'STRATEGIST' },
+  {
+    id: 'outfit-dark-iron',
+    slot: 'outfit',
+    label: 'Armadura de ferro negro',
+    requiredRank: 'CHAMPION',
+  },
+  { id: 'outfit-ember-plate', slot: 'outfit', label: 'Armadura de brasas', requiredRank: 'LEGEND' },
   { id: 'acc-bracelet', slot: 'accessory', label: 'Bracelete de ferro', requiredRank: 'NOVICE' },
   { id: 'acc-travel-pouch', slot: 'accessory', label: 'Bolsa de viagem', requiredRank: 'EXPLORER' },
   { id: 'acc-compass', slot: 'accessory', label: 'Bússola', requiredRank: 'EXPLORER' },
@@ -93,6 +152,15 @@ export const AVATAR_CATALOG: readonly CatalogItem[] = [
   { id: 'frame-silver', slot: 'frame', label: 'Moldura de prata', requiredRank: 'STRATEGIST' },
   { id: 'frame-gold', slot: 'frame', label: 'Moldura de ouro', requiredRank: 'CHAMPION' },
   { id: 'frame-legend', slot: 'frame', label: 'Moldura lendária', requiredRank: 'LEGEND' },
+  { id: 'hc-silver', slot: 'hairColor', label: 'Prata lunar', requiredRank: 'STRATEGIST' },
+  { id: 'hc-gold', slot: 'hairColor', label: 'Ouro', requiredRank: 'CHAMPION' },
+  { id: 'hc-arcane', slot: 'hairColor', label: 'Arcano', requiredRank: 'LEGEND' },
+  { id: 'ec-amber', slot: 'eyeColor', label: 'Âmbar', requiredRank: 'EXPLORER' },
+  { id: 'ec-ruby', slot: 'eyeColor', label: 'Rubi', requiredRank: 'CHAMPION' },
+  { id: 'ec-arcane', slot: 'eyeColor', label: 'Brilho arcano', requiredRank: 'LEGEND' },
+  { id: 'cc-silver', slot: 'clothColor', label: 'Prata', requiredRank: 'STRATEGIST' },
+  { id: 'cc-gold', slot: 'clothColor', label: 'Ouro', requiredRank: 'CHAMPION' },
+  { id: 'cc-arcane', slot: 'clothColor', label: 'Lendário', requiredRank: 'LEGEND' },
 ];
 
 export function findCatalogItem(id: string): CatalogItem | undefined {

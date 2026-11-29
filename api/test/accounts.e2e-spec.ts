@@ -374,6 +374,8 @@ describe('accounts and roles (e2e, V1.1)', () => {
       marking: null,
       headwear: null,
       cape: null,
+      eyeColor: '#5B3A1A',
+      clothColor: 'clan',
     });
     await put({ ...v1, face: 'face-02', headwear: 'hw-hood', cape: null }).expect(200);
     expect((await put({ ...v1, cape: 'cape-legend' }).expect(403)).body.code).toBe('ITEM_LOCKED');

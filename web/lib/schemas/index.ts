@@ -177,10 +177,15 @@ export const questSchema = z.object({
   maxBonusXp: optionalInt(0),
 });
 
+/** Cor de avatar (V1.3 R29): `#RRGGBB`, id raro (`hc-`/`ec-`/`cc-`) ou `'clan'` (so tecido; validado pela API). */
+export const avatarColor = z
+  .string()
+  .regex(/^(#[0-9A-Fa-f]{6}|(hc|ec|cc)-[a-z]+|clan)$/, 'Cor inválida');
+
 export const avatarSchema = z.object({
   body: id('Corpo'),
   hair: id('Cabelo'),
-  hairColor: hexColor,
+  hairColor: avatarColor,
   outfit: id('Roupa'),
   accessories: z
     .array(z.string())
@@ -191,6 +196,8 @@ export const avatarSchema = z.object({
   marking: z.string().min(1).nullable().optional(),
   headwear: z.string().min(1).nullable().optional(),
   cape: z.string().min(1).nullable().optional(),
+  eyeColor: avatarColor.optional(),
+  clothColor: avatarColor.optional(),
 });
 
 export type FieldErrors = Record<string, string>;

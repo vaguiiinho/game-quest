@@ -1,0 +1,464 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Avatar: Opção 1 vs 2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: HUD escuro de jogo; barra de controle global + dois painéis lado a lado (empilham no celular). Tema único escuro, escolhido de propósito. */
+:root {
+  --bg: #0B1020; --panel: #121A2E; --panel-2: #18223B; --line: #26324F;
+  --fg: #E6EAF4; --muted: #8E9AB8; --gold: #FACC15; --gold-dim: #CA8A04; --accent: #7DD3FC; --lock: #475569;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 500; }
+p { margin: 0; max-width: 68ch; color: var(--muted); }
+.hud { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.hud .group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hud label { color: var(--muted); font-size: .8rem; }
+.chip { font: 500 .8rem var(--display); background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.chip:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 16px; min-width: 0; }
+.card.chosen { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.card-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; flex-wrap: wrap; }
+.tag { font: 700 .7rem var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.stage { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 560px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+.portrait { width: 220px; max-width: 100%; aspect-ratio: 4 / 5; }
+.portrait svg { width: 100%; height: 100%; display: block; }
+.stats { display: grid; gap: 6px; font-size: .82rem; width: 100%; }
+.stat { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding-bottom: 4px; }
+.stat b { font-family: var(--display); color: var(--fg); font-variant-numeric: tabular-nums; }
+.controls { display: grid; gap: 14px; }
+.row { display: grid; gap: 6px; }
+.row-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.row-top span { font-size: .75rem; color: var(--muted); }
+select { width: 100%; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { width: 30px; height: 30px; border-radius: 6px; border: 2px solid var(--line); cursor: pointer; position: relative; padding: 0; }
+.sw[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px #0008 inset; }
+.sw[disabled] { cursor: not-allowed; opacity: .35; }
+.sw[disabled]::after { content: "🔒"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; opacity: 1; }
+.sw.clan { background: conic-gradient(#64748B 0 25%, #DC2626 0 50%, #2563EB 0 75%, #16A34A 0); }
+.pros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: .82rem; }
+@media (max-width: 560px) { .pros { grid-template-columns: 1fr; } }
+.pros ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); display: grid; gap: 3px; }
+.pros .good h3 { color: #4ADE80; } .pros .bad h3 { color: #F87171; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { font: 600 .82rem var(--display); background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.btn.primary { background: var(--gold); color: #1A1300; border-color: var(--gold-dim); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.gallery button { padding: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; cursor: pointer; aspect-ratio: 4 / 5; }
+.gallery svg { width: 100%; height: 100%; display: block; }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+textarea { width: 100%; min-height: 70px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; resize: vertical; }
+.err { color: #FCA5A5; font-size: .85rem; }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 8s linear infinite; transform-origin: 100px 138px; } @keyframes spin { to { transform: rotate(360deg); } } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <span class="tag">Game Quest · protótipo de avatar</span>
+    <h1>Opção 1 ou Opção 2?</h1>
+    <p>Os dois editores abaixo funcionam de verdade. Troque o rank para ver o que fica bloqueado, mexa nas peças e cores, e marque a preferida. A escolha e a anotação ficam salvas neste navegador para você rever depois.</p>
+  </header>
+
+  <section class="hud" aria-label="Simulação do jogador">
+    <div class="group" role="group" aria-label="Rank simulado"><label>Rank</label><span id="ranks"></span></div>
+    <div class="group" role="group" aria-label="Cor do clã"><label>Clã</label><span id="clans"></span></div>
+    <div class="group"><label for="leader">Líder da semana</label><input type="checkbox" id="leader" checked></div>
+  </section>
+
+  <div class="cols">
+    <!-- OPÇÃO 1 -->
+    <article class="card" id="card1">
+      <div class="card-head">
+        <div style="display:grid;gap:4px"><span class="tag">Opção 1</span><h2>Arte atual + cores por rank</h2></div>
+        <button class="btn" id="pick1">Marcar como preferida</button>
+      </div>
+      <div class="stage">
+        <div style="display:grid;gap:10px;justify-items:center;width:100%">
+          <div class="portrait" id="pv1"></div>
+          <div class="stats"><div class="stat"><span>Combinações no rank</span><b id="combo1">0</b></div><div class="stat"><span>Dependência nova</span><b>nenhuma</b></div></div>
+        </div>
+        <div class="controls" id="ctl1"></div>
+      </div>
+      <div class="btns"><button class="btn" id="rand1">Sortear</button></div>
+      <div class="pros">
+        <div class="good"><h3>A favor</h3><ul><li>Mantém a arte, as animações e o catálogo atuais</li><li>Cores raras viram recompensa de rank</li><li>Capa, elmo e armadura continuam iguais</li><li>Muda pouco: novos campos de cor no AvatarConfig</li></ul></div>
+        <div class="bad"><h3>Contra</h3><ul><li>Formatos novos (cabelo, rosto) ainda precisam ser desenhados à mão</li><li>Roupa deixa de ser sempre a cor do clã (dá para manter como padrão)</li></ul></div>
+      </div>
+    </article>
+
+    <!-- OPÇÃO 2 -->
+    <article class="card" id="card2">
+      <div class="card-head">
+        <div style="display:grid;gap:4px"><span class="tag">Opção 2</span><h2>DiceBear dentro da moldura do jogo</h2></div>
+        <button class="btn" id="pick2">Marcar como preferida</button>
+      </div>
+      <div class="row" style="max-width:320px"><h3>Estilo</h3><span class="btns" id="styles"></span></div>
+      <div class="stage">
+        <div style="display:grid;gap:10px;justify-items:center;width:100%">
+          <div class="portrait" id="pv2"></div>
+          <div class="stats"><div class="stat"><span>Combinações no rank</span><b id="combo2">…</b></div><div class="stat"><span>Dependência nova</span><b>@dicebear</b></div></div>
+        </div>
+        <div class="controls" id="ctl2"><p>Carregando DiceBear…</p></div>
+      </div>
+      <div class="btns"><button class="btn" id="rand2">Sortear</button></div>
+      <div class="pros">
+        <div class="good"><h3>A favor</h3><ul><li>Dezenas de cabelos, olhos e bocas prontos</li><li>Gera SVG, roda no servidor ou no cliente</li><li>Moldura, aura e coroa do jogo continuam</li></ul></div>
+        <div class="bad"><h3>Contra</h3><ul><li>Sem capa, elmo ou armadura: perde o lado RPG</li><li>Estilo visual diferente do resto do jogo</li><li>Catálogo e contrato da API mudam; avatares salvos precisam migrar</li><li>Adventurer exige atribuição (CC BY 4.0)</li></ul></div>
+      </div>
+    </article>
+  </div>
+
+  <section class="note" aria-label="Sua decisão">
+    <h2>Sua anotação</h2>
+    <p id="choiceText">Nenhuma opção marcada ainda.</p>
+    <textarea id="memo" placeholder="Ex.: gostei da opção 1, mas quero mais cabelos. Cor da roupa sempre do clã."></textarea>
+    <p style="font-size:.78rem">Salvo só neste navegador. Para eu agir, cole a anotação no chat.</p>
+  </section>
+
+  <section class="note" aria-label="Galeria">
+    <h2>Variedade em 1 clique</h2>
+    <p>Doze sorteios de cada opção no rank atual, para comparar a variedade lado a lado. Clique em um para carregar no editor.</p>
+    <h3>Opção 1</h3><div class="gallery" id="gal1"></div>
+    <h3>Opção 2</h3><div class="gallery" id="gal2"></div>
+    <div class="btns"><button class="btn primary" id="regal">Sortear de novo</button></div>
+  </section>
+</div>
+
+<script>
+const O = '#0F172A';
+const RANKS = ['NOVICE','EXPLORER','STRATEGIST','CHAMPION','LEGEND'];
+const RANK = { NOVICE:{l:'Novato',c:'#94A3B8',b:'#64748B',f:'frame-iron'}, EXPLORER:{l:'Explorador',c:'#CD7F32',b:'#9A5B1E',f:'frame-bronze'}, STRATEGIST:{l:'Estrategista',c:'#E2E8F0',b:'#94A3B8',f:'frame-silver'}, CHAMPION:{l:'Campeão',c:'#FACC15',b:'#CA8A04',f:'frame-gold'}, LEGEND:{l:'Lenda',c:'#C084FC',b:'#F472B6',f:'frame-legend'} };
+const CLANS = ['#64748B','#DC2626','#2563EB','#16A34A','#9333EA'];
+const ri = r => RANKS.indexOf(r);
+const ok = (req) => ri(G.rank) >= ri(req || 'NOVICE');
+const G = { rank: 'EXPLORER', clan: '#2563EB', leader: true };
+const SKIN = { 'body-01':'#F2C9A5','body-02':'#D9A074','body-03':'#A8693F','body-04':'#6B4226','body-05':'#C9A66B','body-06':'#4A2C17' };
+
+const CAT = {
+  body: [['body-01','Pele clara'],['body-02','Pele média'],['body-03','Pele morena'],['body-04','Pele escura'],['body-05','Pele oliva'],['body-06','Pele retinta']],
+  hair: [['hair-01','Curto'],['hair-02','Longo'],['hair-03','Trançado'],['hair-04','Espetado'],['hair-05','Coque'],['hair-06','Careca'],['hair-07','Rabo de cavalo'],['hair-08','Moicano'],['hair-09','Black power'],['hair-10','Dreads'],['hair-11','Undercut com mecha','EXPLORER']],
+  face: [['face-01','Sereno'],['face-02','Determinado'],['face-03','Sorridente'],['face-04','Concentrado'],['face-05','Olhar de campeão','CHAMPION']],
+  marking: [[null,'Nenhuma'],['mark-freckles','Sardas'],['mark-scar','Cicatriz','EXPLORER'],['mark-war-paint','Pintura de guerra','STRATEGIST']],
+  headwear: [[null,'Nenhum'],['hw-hood','Capuz'],['hw-bandana','Bandana'],['hw-ranger-hat','Chapéu de patrulheiro','EXPLORER'],['hw-circlet','Diadema','STRATEGIST'],['hw-helm','Elmo','CHAMPION'],['hw-legend-halo','Halo lendário','LEGEND']],
+  cape: [[null,'Nenhuma'],['cape-traveler','Capa de viagem','EXPLORER'],['cape-royal','Capa real','CHAMPION'],['cape-legend','Capa estelar','LEGEND']],
+  outfit: [['outfit-novice','Túnica simples'],['outfit-explorer','Túnica de viagem','EXPLORER'],['outfit-strategist','Manto do estrategista','STRATEGIST'],['outfit-champion','Armadura de campeão','CHAMPION'],['outfit-legend','Armadura lendária','LEGEND']],
+};
+const SLOT_LABEL = { body:'Pele', hair:'Cabelo', face:'Rosto', marking:'Marca', headwear:'Chapéu', cape:'Capa', outfit:'Roupa' };
+
+// Paletas novas da opção 1 (as últimas são raras, liberadas por rank)
+const PAL = {
+  hairColor: { label:'Cor do cabelo', items: [['#1C1917','Preto'],['#4A2C17','Castanho escuro'],['#8B5A2B','Castanho'],['#B45309','Ruivo'],['#D6A756','Loiro'],['#F3E3B5','Platinado'],['#9CA3AF','Grisalho'],['#2563EB','Azul'],['#DB2777','Rosa'],['#059669','Verde'],['grad:silver','Prata lunar','STRATEGIST'],['grad:gold','Ouro','CHAMPION'],['grad:epic','Arcano','LEGEND']] },
+  eyeColor: { label:'Cor dos olhos', items: [['#0F172A','Escuro'],['#5B3A1A','Castanho'],['#1D4ED8','Azul'],['#15803D','Verde'],['#6B7280','Cinza'],['#F59E0B','Âmbar','EXPLORER'],['#DC2626','Rubi','CHAMPION'],['grad:epic','Brilho arcano','LEGEND']] },
+  cloth: { label:'Cor do tecido (roupa, capuz, bandana, capa de viagem)', items: [['clan','Cor do clã'],['#1E3A8A','Anil'],['#7F1D1D','Vinho'],['#14532D','Floresta'],['#4C1D95','Púrpura'],['#78350F','Couro'],['#334155','Ardósia'],['grad:silver','Prata','STRATEGIST'],['grad:gold','Ouro','CHAMPION'],['grad:epic','Lendário','LEGEND']] },
+};
+
+const s1 = { body:'body-03', hair:'hair-03', face:'face-01', marking:'mark-freckles', headwear:null, cape:'cape-traveler', outfit:'outfit-explorer', hairColor:'#4A2C17', eyeColor:'#5B3A1A', cloth:'clan' };
+
+function defs(p) {
+  return `<defs>
+  <radialGradient id="${p}-aura"><stop offset="0%" stop-color="${G.clan}" stop-opacity=".35"/><stop offset="100%" stop-color="${G.clan}" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${p}-epic" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C084FC"/><stop offset="50%" stop-color="#F472B6"/><stop offset="100%" stop-color="#FBBF24"/></linearGradient>
+  <linearGradient id="${p}-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#FACC15"/><stop offset="100%" stop-color="#A16207"/></linearGradient>
+  <linearGradient id="${p}-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F8FAFC"/><stop offset="55%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#64748B"/></linearGradient>
+  <linearGradient id="${p}-cape" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1E1B4B"/><stop offset="100%" stop-color="#4C1D95"/></linearGradient>
+  <clipPath id="${p}-hairmask"><rect x="0" y="62" width="200" height="138"/></clipPath><linearGradient id="${p}-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F8FAFC"/><stop offset="40%" stop-color="${RANK[G.rank].c}"/><stop offset="100%" stop-color="${RANK[G.rank].b}"/></linearGradient><radialGradient id="${p}-bg" cx="50%" cy="38%" r="75%"><stop offset="0%" stop-color="#2B3B5E"/><stop offset="100%" stop-color="#0D1426"/></radialGradient><clipPath id="${p}-card"><path d="${CARD_IN}"/></clipPath><clipPath id="${p}-head"><path d="${HEAD}"/></clipPath></defs>`;
+}
+const fillOf = (v, p) => v === 'clan' ? G.clan : String(v).startsWith('grad:') ? `url(#${p}-${v.slice(5)})` : v;
+const ST = `stroke="${O}" stroke-width="2" stroke-linejoin="round"`;
+const OL = `fill="none" stroke="${O}" stroke-linecap="round" stroke-linejoin="round"`;
+const HEAD = 'M74 74C74 54 85 46 100 46S126 54 126 74C126 92 116 104 100 107C84 104 74 92 74 74Z';
+const ch = (x, y, w, h, c) => `M${x+c} ${y}H${x+w-c}L${x+w} ${y+c}V${y+h-c}L${x+w-c} ${y+h}H${x+c}L${x} ${y+h-c}V${y+c}Z`;
+const CARD_IN = ch(20, 44, 160, 188, 8);
+function star(cx, cy, r, fill) { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1); } return `<path d="${d}Z" fill="${fill}" stroke="#92400E" stroke-width="1.2" stroke-linejoin="round"/>`; }
+
+function aura(p) {
+  let s = `<circle cx="100" cy="138" r="104" fill="url(#${p}-aura)"/>`;
+  if (G.rank === 'CHAMPION') s += `<circle cx="100" cy="138" r="86" fill="none" stroke="#FACC15" stroke-opacity=".35" stroke-width="6"/>`;
+  if (G.rank === 'LEGEND') { s += `<g class="spin"><circle cx="100" cy="138" r="88" fill="none" stroke="url(#${p}-epic)" stroke-width="2" stroke-dasharray="6 6"/>`; for (let i=0;i<8;i++){const a=i*Math.PI/4; s+=`<circle cx="${100+Math.cos(a)*88}" cy="${138+Math.sin(a)*88}" r="3" fill="#FBBF24"/>`;} s += `</g>`; }
+  return s;
+}
+function metal(p) { return G.rank === 'LEGEND' ? `url(#${p}-epic)` : `url(#${p}-metal)`; }
+function cardBg(p) { return `<path d="${CARD_IN}" fill="url(#${p}-bg)"/>`; }
+function frame(p) {
+  const M = metal(p), b = RANK[G.rank].b;
+  const stud = (x, y) => `<path d="M${x} ${y-11}l6 11-6 11-6-11z" fill="${M}" stroke="${O}" stroke-width="1.8" stroke-linejoin="round"/>`;
+  return `<path d="${ch(10,34,180,208,14)} ${CARD_IN}" fill-rule="evenodd" fill="${M}" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path d="${ch(14.5,38.5,171,199,12)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>` +
+    `<path d="${CARD_IN}" fill="none" stroke="${b}" stroke-width="2"/><path d="${ch(23,47,154,182,6)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="3"/>` +
+    stud(10, 138) + stud(190, 138) +
+    `<path d="M100 226l15 12-15 11-15-11z" fill="${M}" stroke="${O}" stroke-width="2" stroke-linejoin="round"/><path d="M100 231l8 7-8 6-8-6z" fill="#1E293B"/>`;
+}
+function badge(p) {
+  const n = ri(G.rank) + 1, M = metal(p);
+  let s = `<path d="M16 52h22v${28 + n * 11}l-11-7-11 7z" fill="#1E293B" stroke="${M}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  for (let i = 0; i < n; i++) s += star(27, 74 + i * 11, 4.6, '#FACC15');
+  s += `<path d="M12 44q-3 14 10 20M42 44q3 14-10 20" fill="none" stroke="${M}" stroke-width="3.5" stroke-linecap="round"/>`;
+  s += `<circle cx="27" cy="48" r="13" fill="${M}" stroke="${O}" stroke-width="2"/><circle cx="27" cy="48" r="8.5" fill="#1E293B" stroke="${O}" stroke-width="1.5"/>`;
+  return s + `<path d="M22.5 47l4.5-4 4.5 4M22.5 52l4.5-4 4.5 4" fill="none" stroke="${M}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function crown(p) {
+  if (!G.leader) return '';
+  const g = `url(#${p}-gold)`;
+  return `<g stroke="#92400E" stroke-width="2" stroke-linejoin="round"><path d="M70 40L63 15L82 27L100 8L118 27L137 15L130 40Z" fill="${g}"/><rect x="67" y="36" width="66" height="9" rx="3" fill="${g}"/>` +
+    [[63,15],[100,8],[137,15]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="#FEF08A"/>`).join('') +
+    `<path d="M100 22l6 8-6 8-6-8z" fill="${G.clan}"/>` + [82,118].map(x => `<circle cx="${x}" cy="40.5" r="2.2" fill="${G.clan}" stroke-width="1"/>`).join('') + `</g>` +
+    star(48, 30, 4, '#FACC15') + star(54, 15, 5.5, '#FACC15') + star(146, 15, 5.5, '#FACC15') + star(152, 30, 4, '#FACC15');
+}
+function hairBack(id, c) {
+  switch (id) {
+    case 'hair-02': case 'hair-03': return `<path d="M72 70c-6 30-4 62 6 78h44c10-16 12-48 6-78z" fill="${c}" ${ST}/><path d="M72 70c-6 30-4 62 6 78h44c10-16 12-48 6-78z" fill="#000" opacity=".15"/>`;
+    case 'hair-07': return `<path d="M120 66q26 4 24 38q-2 18-10 24q4-24-14-38z" fill="${c}" ${ST}/><circle cx="122" cy="68" r="4" fill="${G.clan}" ${ST}/>`;
+    case 'hair-09': return `<circle cx="100" cy="60" r="34" fill="${c}" ${ST}/>`;
+    case 'hair-10': return `<path d="M72 70q-8 24-2 46M128 70q8 24 2 46" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  return '';
+}
+function body(id, p) {
+  const k = SKIN[id];
+  return `<path d="M90 96v38h20V96z" fill="${k}" ${ST}/><path d="M90 101q10 11 20 0v11q-10 7-20 0z" fill="#000" opacity=".2"/>` +
+    `<path d="${TORSO}" fill="${k}" ${ST}/>` +
+    `<ellipse cx="74.5" cy="81" rx="5" ry="7.5" fill="${k}" ${ST}/><ellipse cx="125.5" cy="81" rx="5" ry="7.5" fill="${k}" ${ST}/>` +
+    `<path d="M73 78q2.5 1 2 5M127 78q-2.5 1-2 5" ${OL} stroke-opacity=".4" stroke-width="1.4"/>` +
+    `<path d="${HEAD}" fill="${k}" ${ST}/>` +
+    `<g clip-path="url(#${p}-head)"><path d="M110 44C132 58 128 96 98 110H130V44Z" fill="#000" opacity=".13"/><ellipse cx="86" cy="60" rx="9" ry="5" fill="#fff" opacity=".14"/></g>` +
+    `<ellipse cx="83.5" cy="91" rx="5" ry="2.8" fill="#F43F5E" opacity=".18"/><ellipse cx="116.5" cy="91" rx="5" ry="2.8" fill="#F43F5E" opacity=".18"/>` +
+    `<path d="M100.5 83q-3.2 5.5-1.6 7q2 1 4.2-.4" ${OL} stroke-opacity=".55" stroke-width="1.6"/>`;
+}
+function eye(cx, c, p, n, skin, lid, big) {
+  const w = `M${cx-7.5} 79.5q7.5-9 15 0q-7.5 6.5-15 0z`;
+  return `<clipPath id="${p}-e${n}"><path d="${w}"/></clipPath><path d="${w}" fill="#fff"/>` +
+    `<g clip-path="url(#${p}-e${n})"><circle cx="${cx}" cy="78.8" r="4.7" fill="${c}"/><circle cx="${cx}" cy="78.8" r="2.2" fill="${O}"/><circle cx="${cx+1.7}" cy="76.9" r="1.4" fill="#fff"/>${big ? `<circle cx="${cx-1.8}" cy="81" r=".8" fill="#fff"/>` : ''}` +
+    (lid ? `<path d="M${cx-8} 66H${cx+8}V${lid}q-8 2.5-16 0z" fill="${skin}"/>` : '') + `</g>` +
+    (lid ? `<path d="M${cx-8} ${lid+.6}q8 2.5 16 0" ${OL} stroke-width="2.4"/>` : `<path d="M${cx-8.2} 80.2q8.2-10 16.4 0" ${OL} stroke-width="2.4"/>`) +
+    `<path d="M${cx-4.5} 83.2q4.5 1.5 9 0" ${OL} stroke-opacity=".3" stroke-width="1"/>`;
+}
+function face(id, ec, p, skin) {
+  const E = (lid, big) => eye(90, ec, p, 1, skin, lid, big) + eye(110, ec, p, 2, skin, lid, big);
+  const br = (d, w = 2.8) => `<path d="${d}" ${OL} stroke-width="${w}"/>`;
+  switch (id) {
+    case 'face-02': return E(76.4) + br('M83 70l13 3.5M117 70l-13 3.5', 3.2) + br('M94 96.5h12', 2.2);
+    case 'face-03': return br('M84 80q6-6.5 12 0M104 80q6-6.5 12 0', 2.4) + br('M84 69q6-4 12-1M104 68q6-3 12 1', 2.6) + `<path d="M91.5 93q8.5 10 17 0q-8.5 2.6-17 0z" fill="#7F1D1D" ${ST}/><path d="M93.5 93.7q6.5 1.6 13 0l-.8 2q-5.7 1.2-11.4 0z" fill="#fff"/>`;
+    case 'face-04': return E(77) + br('M83 71.5h13M104 70q6-4.5 12-1.5') + br('M97 96.5q3-1 6 0', 2);
+    case 'face-05': return E(75.8, true) + br('M82 69.5l15 3M118 69.5l-15 3', 3.4) + br('M93 95.5q8 3.5 15-2.5', 2.2);
+  }
+  return E() + br('M83 69.5q6.5-3.5 13-.5M104 69q6.5-3 13 .5', 2.6) + br('M94 95q6 4 12 0', 2);
+}
+function marking(id, skin) {
+  if (id === 'mark-freckles') { const c = ['body-04','body-06'].includes(skin) ? '#E7C9A0' : '#7A4A2A'; return [[82,88],[85.5,90.5],[89,88.5],[111,88.5],[114.5,90.5],[118,88]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1" fill="${c}"/>`).join(''); }
+  if (id === 'mark-scar') return `<path d="M116 67l-9 19" stroke="#7F1D1D" stroke-width="2" stroke-linecap="round"/>`;
+  if (id === 'mark-war-paint') return `<path d="M79 87l10 4M121 87l-10 4" stroke="${G.clan}" stroke-width="4" stroke-linecap="round" opacity=".9"/>`;
+  return '';
+}
+const TORSO = 'M36 216C36 166 54 136 86 126Q100 136 114 126C146 136 164 166 164 216Z';
+function outfit(id, cloth) {
+  let d = `<path d="M86 128q14 12 28 0" fill="none" ${ST}/>`;
+  if (id === 'outfit-explorer') d = `<path d="M50 200c-2-30 4-52 14-66l12 66z" fill="#9A5B1E" ${ST}/><path d="M82 128l18 14 18-14" fill="none" stroke="#CD7F32" stroke-width="3"/>`;
+  if (id === 'outfit-strategist') d = `<path d="M78 128l22 18 22-18" fill="none" stroke="#E2E8F0" stroke-width="3"/><rect x="84" y="166" width="32" height="8" fill="#94A3B8" stroke="${O}" stroke-width="1.5"/><circle cx="100" cy="150" r="5" fill="#E2E8F0" stroke="${O}" stroke-width="1.5"/>`;
+  if (id === 'outfit-champion') d = `<ellipse cx="62" cy="136" rx="16" ry="9" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/><ellipse cx="138" cy="136" rx="16" ry="9" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/><path d="M80 140q20 14 40 0v34q-20 10-40 0z" fill="#FACC15" opacity=".85" stroke="#CA8A04" stroke-width="2"/>`;
+  if (id === 'outfit-legend') d = `<ellipse cx="60" cy="134" rx="18" ry="10" fill="#FBBF24" stroke="#F472B6" stroke-width="2"/><ellipse cx="140" cy="134" rx="18" ry="10" fill="#FBBF24" stroke="#F472B6" stroke-width="2"/><path d="M78 140q22 16 44 0v36q-22 10-44 0z" fill="#FBBF24" stroke="#C084FC" stroke-width="2.5"/><circle cx="100" cy="156" r="6" fill="#C084FC" stroke="#FBBF24" stroke-width="2"/>`;
+  return `<path d="${TORSO}" fill="${cloth}" ${ST}/><path d="M36 216c0-26 6-42 14-54h100c8 12 14 28 14 54z" fill="#000" opacity=".18"/><path d="M58 150q-4 30-2 66M142 150q4 30 2 66" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>${d}`;
+}
+function hair(id, c, p, masked) {
+  const top = `<path d="M73 76c0-20 12-32 27-32s27 12 27 32c-6-10-14-14-27-14s-21 4-27 14z" fill="${c}" ${ST}/>`;
+  let s = '';
+  switch (id) {
+    case 'hair-01': case 'hair-07': s = top; break;
+    case 'hair-02': s = `<path d="M72 80c-4-26 8-38 28-38s32 12 28 38c-4-12-12-20-28-20s-24 8-28 20z" fill="${c}" ${ST}/>`; break;
+    case 'hair-03': s = top + `<path d="M76 82q-6 30 4 54M124 82q6 30-4 54" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`; break;
+    case 'hair-04': s = `<path d="M74 74l4-26 8 14 8-20 8 18 8-18 8 20 6-14 4 26c-8-10-16-12-28-12s-20 2-26 12z" fill="${c}" ${ST}/>`; break;
+    case 'hair-05': s = `<circle cx="100" cy="42" r="10" fill="${c}" ${ST}/><path d="M73 76c0-20 12-30 27-30s27 10 27 30c-6-10-14-14-27-14s-21 4-27 14z" fill="${c}" ${ST}/>`; break;
+    case 'hair-08': s = `<path d="M92 70l2-34 3-4 3 6 3-6 3 6 3-6 2 38z" fill="${c}" ${ST}/>`; break;
+    case 'hair-09': s = `<path d="M74 70q26-16 52 0" fill="${c}" ${ST}/>`; break;
+    case 'hair-10': s = top + [74,80,120,126].map((x,i)=>`<path d="M${x} 70q${i%2?4:-4} 26 0 48" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`).join(''); break;
+    case 'hair-11': s = `<path d="M73 76c0-24 12-40 27-40s27 16 27 40c-6-10-14-14-27-14s-21 4-27 14z" fill="${c}" ${ST}/><path d="M96 52q-10 14-2 28q8-10 8-26z" fill="#E2E8F0" ${ST}/>`; break;
+  }
+  const hl = ['hair-01','hair-02','hair-03','hair-05','hair-07','hair-10','hair-11'].includes(id) ? `<path d="M84 55q8-7 19-7" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>` : '';
+  return `<g ${masked ? `clip-path="url(#${p}-hairmask)"` : ''}>${s}${hl}</g>`;
+}
+function headwear(id, cloth, p) {
+  switch (id) {
+    case 'hw-hood': return `<path d="M66 118q34 16 68 0l6 14q-40 18-80 0z" fill="${cloth}" ${ST}/><path d="M70 84q-4-46 30-48q34 2 30 48l-8 6q2-22-22-24q-24 2-22 24z" fill="${cloth}" ${ST}/>`;
+    case 'hw-bandana': return `<path d="M73 66q27-10 54 0v7q-27-9-54 0z" fill="${cloth}" ${ST}/><path d="M127 66l14-2-6 8zM127 70l12 8-14-2z" fill="${cloth}" ${ST}/>`;
+    case 'hw-ranger-hat': return `<ellipse cx="100" cy="60" rx="46" ry="9" fill="#6B4F2A" ${ST}/><path d="M76 60q0-24 24-24t24 24z" fill="#8A6A3A" ${ST}/><path d="M76 54h48v6H76z" fill="#CD7F32" ${ST}/><path d="M118 50q12-12 18-6-6 6-12 10z" fill="#10B981" ${ST}/>`;
+    case 'hw-circlet': return `<path d="M74 62q26-14 52 0" fill="none" stroke="#E2E8F0" stroke-width="4" stroke-linecap="round"/><path d="M100 46l5 6-5 6-5-6z" fill="#818CF8" stroke="#475569" stroke-width="1.5"/>`;
+    case 'hw-helm': return `<path d="M72 80q-2-40 28-42t28 42v6h-8v-10H80v10h-8z" fill="#94A3B8" ${ST}/><path d="M80 74h40v6H80z" fill="#0F172A"/><path d="M96 38q4-10 8 0v18h-8z" fill="#E2E8F0" ${ST}/>`;
+    case 'hw-legend-halo': return `<ellipse cx="100" cy="40" rx="26" ry="7" fill="none" stroke="url(#${p}-epic)" stroke-width="4"/>`;
+  }
+  return '';
+}
+function cape(id, cloth, p) {
+  const back = 'M50 120q-28 44-24 96h148q4-52-24-96l-12 8H62z';
+  if (id === 'cape-traveler') return `<path d="${back}" fill="${cloth}" ${ST}/><path d="${back}" fill="#000" opacity=".22"/>`;
+  if (id === 'cape-royal') return `<path d="${back}" fill="#7F1D1D" ${ST}/><path d="M28 206h144" stroke="#FACC15" stroke-width="4"/>`;
+  if (id === 'cape-legend') return `<path d="${back}" fill="url(#${p}-cape)" stroke="url(#${p}-epic)" stroke-width="3"/>` + [[56,150],[70,176],[84,140],[96,168],[110,146],[124,180],[138,154],[146,172]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#FDE68A"/>`).join('');
+  return '';
+}
+function capeFront(id, cloth, p) {
+  const col = 'M62 126q38 30 76 0l13 17q-51 33-102 0z';
+  if (id === 'cape-traveler') return `<path d="${col}" fill="${cloth}" ${ST}/><path d="M66 140q34 22 68 0" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/><circle cx="100" cy="153" r="4.5" fill="#CD7F32" ${ST}/>`;
+  if (id === 'cape-royal') return `<path d="${col}" fill="#F8FAFC" ${ST}/><circle cx="100" cy="153" r="4.5" fill="#FACC15" ${ST}/>`;
+  if (id === 'cape-legend') return `<path d="${col}" fill="url(#${p}-cape)" stroke="url(#${p}-epic)" stroke-width="2.5"/><circle cx="100" cy="153" r="4.5" fill="#FBBF24" ${ST}/>`;
+  return '';
+}
+let uid = 0;
+function avatar1(c) {
+  const p = 'a' + (uid++);
+  const cl = fillOf(c.cloth, p), hc = fillOf(c.hairColor, p), ec = fillOf(c.eyeColor, p);
+  const masked = c.headwear === 'hw-hood' || c.headwear === 'hw-helm';
+  const fig = `<g transform="translate(-20 16) scale(1.2)">${hairBack(c.hair, hc)}${cape(c.cape, cl, p)}${body(c.body, p)}${face(c.face, ec, p, SKIN[c.body])}${marking(c.marking, c.body)}${outfit(c.outfit, cl)}${capeFront(c.cape, cl, p)}${hair(c.hair, hc, p, masked)}${c.headwear ? headwear(c.headwear, cl, p) : ''}</g>`;
+  return `<svg viewBox="0 0 200 250" role="img" aria-label="Avatar opção 1">${defs(p)}${cardBg(p)}<g clip-path="url(#${p}-card)">${aura(p)}${fig}</g>${frame(p)}${badge(p)}${crown(p)}</svg>`;
+}
+
+// ---------- UI opção 1 ----------
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function clamp1() {
+  for (const k in CAT) { const it = CAT[k].find(i => i[0] === s1[k]); if (!it || !ok(it[2])) s1[k] = CAT[k][0][0]; }
+  for (const k in PAL) { const it = PAL[k].items.find(i => i[0] === s1[k]); if (!it || !ok(it[2])) s1[k] = PAL[k].items[0][0]; }
+}
+function combos1() { let n = 1; for (const k in CAT) n *= CAT[k].filter(i => ok(i[2])).length; for (const k in PAL) n *= PAL[k].items.filter(i => ok(i[2])).length; return n; }
+function swatchBg(v) { if (v === 'grad:epic') return 'linear-gradient(135deg,#C084FC,#F472B6,#FBBF24)'; if (v === 'grad:gold') return 'linear-gradient(#FEF08A,#FACC15,#A16207)'; if (v === 'grad:silver') return 'linear-gradient(#F8FAFC,#CBD5E1,#64748B)'; return v; }
+function renderCtl1() {
+  const el = document.getElementById('ctl1'); let h = '';
+  for (const k of ['hair','face','body','outfit','headwear','cape','marking']) {
+    const lock = CAT[k].filter(i => !ok(i[2])).length;
+    h += `<div class="row"><div class="row-top"><h3>${SLOT_LABEL[k]}</h3>${lock ? `<span>${lock} bloqueado(s)</span>` : ''}</div><select id="o1-${k}" data-k="${k}">` +
+      CAT[k].map(i => `<option value="${i[0] ?? ''}" ${(i[0] ?? null) === s1[k] ? 'selected' : ''} ${ok(i[2]) ? '' : 'disabled'}>${i[1]}${ok(i[2]) ? '' : ' · ' + RANK[i[2]].l}</option>`).join('') + `</select></div>`;
+  }
+  for (const k in PAL) {
+    h += `<div class="row"><div class="row-top"><h3>${PAL[k].label}</h3><span>novo</span></div><div class="swatches">` +
+      PAL[k].items.map(i => `<button type="button" class="sw ${i[0]==='clan'?'clan':''}" style="${i[0]==='clan'?'':`background:${swatchBg(i[0])}`}" data-pal="${k}" data-v="${i[0]}" aria-pressed="${s1[k]===i[0]}" ${ok(i[2])?'':'disabled'} title="${i[1]}${i[2] && !ok(i[2]) ? ' (libera em ' + RANK[i[2]].l + ')' : ''}" aria-label="${i[1]}"></button>`).join('') + `</div></div>`;
+  }
+  el.innerHTML = h;
+}
+function draw1() { document.getElementById('pv1').innerHTML = avatar1(s1); document.getElementById('combo1').textContent = combos1().toLocaleString('pt-BR'); }
+document.getElementById('ctl1').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { s1[k] = e.target.value || null; draw1(); } });
+document.getElementById('ctl1').addEventListener('click', e => { const b = e.target.closest('[data-pal]'); if (!b || b.disabled) return; s1[b.dataset.pal] = b.dataset.v; renderCtl1(); draw1(); });
+function random1() { const r = {}; for (const k in CAT) r[k] = pick(CAT[k].filter(i => ok(i[2])))[0]; for (const k in PAL) r[k] = pick(PAL[k].items.filter(i => ok(i[2])))[0]; return r; }
+document.getElementById('rand1').onclick = () => { Object.assign(s1, random1()); renderCtl1(); draw1(); };
+
+// ---------- Opção 2 (DiceBear) ----------
+const D = { lib: null, style: 'pixelArt', state: {} };
+// Exemplo de trava por rank no DiceBear: peças opcionais liberam com o rank
+const D_LOCK = { glasses:'EXPLORER', hat:'EXPLORER', earrings:'STRATEGIST', accessories:'STRATEGIST', features:'CHAMPION' };
+const D_LABEL = { hair:'Cabelo', hairColor:'Cor do cabelo', skinColor:'Pele', eyes:'Olhos', eyebrows:'Sobrancelhas', mouth:'Boca', glasses:'Óculos', earrings:'Brincos', features:'Detalhes do rosto', beard:'Barba', hat:'Chapéu', hatColor:'Cor do chapéu', clothing:'Roupa', clothingColor:'Cor da roupa', accessories:'Acessório', accessoriesColor:'Cor do acessório', eyesColor:'Cor dos olhos', glassesColor:'Cor dos óculos', mouthColor:'Cor da boca' };
+const D_KEYS = { pixelArt: ['hair','hairColor','skinColor','eyes','eyesColor','mouth','beard','clothing','clothingColor','hat','hatColor','glasses','accessories'], adventurer: ['hair','hairColor','skinColor','eyes','eyebrows','mouth','glasses','earrings','features'] };
+function dStyle() { return D.lib.col[D.style]; }
+function dProps() { return dStyle().schema?.properties || {}; }
+function dList(k) { const p = dProps()[k]; if (!p) return []; return (p.items && p.items.enum) || (Array.isArray(p.default) ? p.default : []); }
+function dKeys() { return D_KEYS[D.style].filter(k => dList(k).length); }
+function dOptional(k) { return !!dProps()[k + 'Probability']; }
+function dAllowed(k) { return ok(D_LOCK[k]); }
+function dClamp() {
+  for (const k of dKeys()) {
+    const l = dList(k); const v = D.state[k];
+    if (dOptional(k)) { if (!dAllowed(k) || (v !== 'none' && !l.includes(v))) D.state[k] = 'none'; }
+    else if (!l.includes(v)) D.state[k] = l[0];
+  }
+}
+function dRandom() { const r = {}; for (const k of dKeys()) { const l = dList(k); r[k] = dOptional(k) ? (dAllowed(k) && Math.random() < .5 ? pick(l) : 'none') : pick(l); } return r; }
+function dOpts(st) {
+  const o = { seed: 'gq', backgroundColor: ['transparent'] };
+  for (const k of dKeys()) {
+    const v = st[k];
+    if (dOptional(k)) { o[k + 'Probability'] = v === 'none' ? 0 : 100; if (v !== 'none') o[k] = [v]; }
+    else o[k] = [v];
+  }
+  return o;
+}
+function avatar2(st) {
+  const p = 'd' + (uid++);
+  let uri = '';
+  try { uri = D.lib.createAvatar(dStyle(), dOpts(st)).toDataUri(); } catch (e) { console.error(e); }
+  const img = D.style === 'pixelArt' ? `style="image-rendering:pixelated"` : '';
+  return `<svg viewBox="0 0 200 250" role="img" aria-label="Avatar opção 2">${defs(p)}${cardBg(p)}<g clip-path="url(#${p}-card)">${aura(p)}<image href="${uri}" x="26" y="62" width="148" height="148" ${img}/></g>${frame(p)}${badge(p)}${crown(p)}</svg>`;
+}
+function combos2() { let n = 1; for (const k of dKeys()) { const l = dList(k).length; n *= dOptional(k) ? (dAllowed(k) ? l + 1 : 1) : l; } return n; }
+function fmt(n) { return n > 1e9 ? n.toExponential(1).replace('e+', ' × 10^') : n.toLocaleString('pt-BR'); }
+const nice = (k, v) => v === 'none' ? 'Nenhum' : v.replace(/^variant/, 'Variação ').replace(/^(short|long)(\d+)/, (_, a, b) => (a === 'short' ? 'Curto ' : 'Longo ') + b).replace(/^(happy|sad)(\d+)/, (_, a, b) => (a === 'happy' ? 'Feliz ' : 'Triste ') + b);
+function renderCtl2() {
+  const el = document.getElementById('ctl2'); let h = '';
+  for (const k of dKeys()) {
+    const l = dList(k); const isColor = /Color$/.test(k); const lockR = D_LOCK[k]; const locked = lockR && !ok(lockR);
+    h += `<div class="row"><div class="row-top"><h3>${D_LABEL[k] || k}</h3><span>${locked ? 'libera em ' + RANK[lockR].l : l.length + ' opções'}</span></div>`;
+    if (isColor) h += `<div class="swatches">` + l.map(c => `<button type="button" class="sw" style="background:#${c}" data-d="${k}" data-v="${c}" aria-pressed="${D.state[k]===c}" aria-label="#${c}"></button>`).join('') + `</div>`;
+    else h += `<select id="o2-${k}" data-dk="${k}" ${locked ? 'disabled' : ''}>` + (dOptional(k) ? `<option value="none">Nenhum</option>` : '') + l.map(v => `<option value="${v}" ${D.state[k]===v?'selected':''}>${nice(k, v)}</option>`).join('') + `</select>`;
+    h += `</div>`;
+  }
+  el.innerHTML = h;
+  for (const k of dKeys()) { const s = document.getElementById('o2-' + k); if (s) s.value = D.state[k]; }
+}
+function draw2() { if (!D.lib) return; document.getElementById('pv2').innerHTML = avatar2(D.state); document.getElementById('combo2').textContent = fmt(combos2()); }
+document.getElementById('ctl2').addEventListener('change', e => { const k = e.target.dataset.dk; if (k) { D.state[k] = e.target.value; draw2(); } });
+document.getElementById('ctl2').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; D.state[b.dataset.d] = b.dataset.v; renderCtl2(); draw2(); });
+document.getElementById('rand2').onclick = () => { if (!D.lib) return; D.state = dRandom(); renderCtl2(); draw2(); };
+function renderStyles() {
+  document.getElementById('styles').innerHTML = [['pixelArt','Pixel Art (CC0)'],['adventurer','Adventurer (CC BY 4.0)']].map(([k,l]) => `<button type="button" class="chip" data-style="${k}" aria-pressed="${D.style===k}">${l}</button>`).join('');
+}
+document.getElementById('styles').addEventListener('click', e => { const b = e.target.closest('[data-style]'); if (!b || !D.lib) return; D.style = b.dataset.style; D.state = dRandom(); renderStyles(); renderCtl2(); draw2(); gallery(); });
+
+// ---------- Global ----------
+function renderHud() {
+  document.getElementById('ranks').innerHTML = RANKS.map(r => `<button type="button" class="chip" data-rank="${r}" aria-pressed="${G.rank===r}" style="${G.rank===r?`border-color:${RANK[r].c};color:${RANK[r].c}`:''}">${RANK[r].l}</button>`).join(' ');
+  document.getElementById('clans').innerHTML = CLANS.map(c => `<button type="button" class="sw" data-clan="${c}" style="background:${c}" aria-pressed="${G.clan===c}" aria-label="Clã ${c}"></button>`).join('');
+}
+function refreshAll() { renderHud(); clamp1(); renderCtl1(); draw1(); if (D.lib) { dClamp(); renderCtl2(); draw2(); } gallery(); }
+document.getElementById('ranks').addEventListener('click', e => { const b = e.target.closest('[data-rank]'); if (b) { G.rank = b.dataset.rank; refreshAll(); } });
+document.getElementById('clans').addEventListener('click', e => { const b = e.target.closest('[data-clan]'); if (b) { G.clan = b.dataset.clan; refreshAll(); } });
+document.getElementById('leader').addEventListener('change', e => { G.leader = e.target.checked; draw1(); draw2(); gallery(); });
+
+let g1 = [], g2 = [];
+function gallery() {
+  g1 = Array.from({ length: 12 }, random1);
+  document.getElementById('gal1').innerHTML = g1.map((c, i) => `<button type="button" data-g1="${i}" aria-label="Carregar sorteio ${i+1} na opção 1">${avatar1(c)}</button>`).join('');
+  if (D.lib) { g2 = Array.from({ length: 12 }, dRandom); document.getElementById('gal2').innerHTML = g2.map((c, i) => `<button type="button" data-g2="${i}" aria-label="Carregar sorteio ${i+1} na opção 2">${avatar2(c)}</button>`).join(''); }
+}
+document.getElementById('gal1').addEventListener('click', e => { const b = e.target.closest('[data-g1]'); if (b) { Object.assign(s1, g1[+b.dataset.g1]); renderCtl1(); draw1(); } });
+document.getElementById('gal2').addEventListener('click', e => { const b = e.target.closest('[data-g2]'); if (b) { D.state = { ...g2[+b.dataset.g2] }; renderCtl2(); draw2(); } });
+document.getElementById('regal').onclick = gallery;
+
+// ---------- Escolha salva neste navegador ----------
+const KEY = 'gq-avatar-choice';
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
+function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
+let choice = load();
+function showChoice() {
+  document.getElementById('card1').classList.toggle('chosen', choice.opt === 1);
+  document.getElementById('card2').classList.toggle('chosen', choice.opt === 2);
+  document.getElementById('pick1').textContent = choice.opt === 1 ? '★ Preferida' : 'Marcar como preferida';
+  document.getElementById('pick2').textContent = choice.opt === 2 ? '★ Preferida' : 'Marcar como preferida';
+  document.getElementById('choiceText').textContent = choice.opt ? `Você marcou a Opção ${choice.opt}${choice.at ? ' em ' + new Date(choice.at).toLocaleString('pt-BR') : ''}.` : 'Nenhuma opção marcada ainda.';
+  document.getElementById('memo').value = choice.memo || '';
+}
+for (const n of [1, 2]) document.getElementById('pick' + n).onclick = () => { choice = { ...choice, opt: choice.opt === n ? null : n, at: Date.now() }; save(choice); showChoice(); };
+document.getElementById('memo').addEventListener('input', e => { choice = { ...choice, memo: e.target.value }; save(choice); });
+
+renderHud(); clamp1(); renderCtl1(); draw1(); renderStyles(); gallery(); showChoice();
+</script>
+<script type="module">
+try {
+  const core = await import('https://cdn.jsdelivr.net/npm/@dicebear/core@9.2.2/+esm');
+  const col = await import('https://cdn.jsdelivr.net/npm/@dicebear/collection@9.2.2/+esm');
+  D.lib = { createAvatar: core.createAvatar, col };
+  D.state = dRandom();
+  renderCtl2(); draw2(); gallery();
+} catch (e) {
+  console.error(e);
+  document.getElementById('ctl2').innerHTML = '<p class="err">Não consegui carregar o DiceBear da CDN. Recarregue a página para tentar de novo.</p>';
+}
+</script>
+
+</body></html>

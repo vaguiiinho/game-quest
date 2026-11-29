@@ -409,6 +409,8 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
       marking: null,
       headwear: null,
       cape: null,
+      eyeColor: '#5B3A1A',
+      clothColor: 'clan',
     });
     expect(
       (
@@ -424,6 +426,29 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
       'ITEM_NOT_FOUND',
     );
     await put('ana', { ...avatar, hairColor: 'red' }).expect(422);
+    expect((await put('ana', { ...avatar, hairColor: '#12345' }).expect(422)).body.code).toBe(
+      'INVALID_COLOR',
+    );
+    expect((await put('ana', { ...avatar, eyeColor: 'clan' }).expect(422)).body.code).toBe(
+      'INVALID_COLOR',
+    );
+    expect((await put('ana', { ...avatar, hairColor: 'hc-gold' }).expect(403)).body.code).toBe(
+      'ITEM_LOCKED',
+    );
+    expect((await put('ana', { ...avatar, eyeColor: 'hc-gold' }).expect(422)).body.code).toBe(
+      'ITEM_NOT_FOUND',
+    );
+    const withColors = await put('ana', {
+      ...avatar,
+      hairColor: '#aabbcc',
+      eyeColor: 'ec-amber',
+      clothColor: 'clan',
+    }).expect(200);
+    expect(JSON.parse(withColors.body.avatarConfigJson)).toMatchObject({
+      hairColor: '#AABBCC',
+      eyeColor: 'ec-amber',
+      clothColor: 'clan',
+    });
     await put('ana', { body: 'body-01' }).expect(400);
     await g.http().put('/api/me/avatar').send(avatar).expect(401);
 
@@ -440,6 +465,10 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
       unlocked: true,
     });
     expect(item('outfit-strategist').unlocked).toBe(false);
+    expect(catalog.body.items).toHaveLength(95);
+    expect(item('ec-amber')).toMatchObject({ slot: 'eyeColor', unlocked: true });
+    expect(item('hc-gold').unlocked).toBe(false);
+    expect(item('cc-arcane')).toMatchObject({ slot: 'clothColor', unlocked: false });
     const caioCatalog = await g
       .http()
       .get('/api/avatars/catalog')

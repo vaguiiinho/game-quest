@@ -16,6 +16,8 @@ export type UpdateAvatarInput = {
   marking?: string | null;
   headwear?: string | null;
   cape?: string | null;
+  eyeColor?: string;
+  clothColor?: string;
 };
 export type UpdateAvatarOutput = { avatarConfigJson: string };
 
@@ -37,6 +39,8 @@ export class UpdateAvatarUseCase {
         marking: input.marking,
         headwear: input.headwear,
         cape: input.cape,
+        eyeColor: input.eyeColor,
+        clothColor: input.clothColor,
       },
       user.rank,
     );

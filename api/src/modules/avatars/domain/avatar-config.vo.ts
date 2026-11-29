@@ -2,13 +2,18 @@ import { ForbiddenError, ValidationError } from '../../../shared/domain/errors/d
 import { ValueObject } from '../../../shared/domain/value-objects/value-object';
 import { PlayerRank } from '../../identity/domain/player-rank.vo';
 import { type AvatarConfigData, DEFAULT_AVATAR_CONFIG } from '../../identity/domain/user.entity';
-import { ColorHex } from '../../seasons/domain/color-hex.vo';
+import { AvatarColor } from './avatar-color.vo';
 import { type AvatarSlot, findCatalogItem } from './avatar-catalog';
 
 export const MAX_ACCESSORIES = 3;
 
 /** Entrada: os slots da V1.1 sao opcionais; ausente = default (R28). */
-export type AvatarConfigInput = Omit<AvatarConfigData, 'face' | 'marking' | 'headwear' | 'cape'> & {
+export type AvatarConfigInput = Omit<
+  AvatarConfigData,
+  'face' | 'marking' | 'headwear' | 'cape' | 'eyeColor' | 'clothColor'
+> & {
+  eyeColor?: string;
+  clothColor?: string;
   face?: string;
   marking?: string | null;
   headwear?: string | null;
@@ -38,6 +43,18 @@ export class AvatarConfig extends ValueObject<{ value: AvatarConfigData }> {
         'INVALID_ACCESSORIES',
       );
     }
+    // Cores primeiro: INVALID_COLOR (422) / ITEM_NOT_FOUND / ITEM_LOCKED (R29).
+    const hairColor = AvatarColor.create(input.hairColor, 'hairColor', rank).value;
+    const eyeColor = AvatarColor.create(
+      input.eyeColor ?? DEFAULT_AVATAR_CONFIG.eyeColor,
+      'eyeColor',
+      rank,
+    ).value;
+    const clothColor = AvatarColor.create(
+      input.clothColor ?? DEFAULT_AVATAR_CONFIG.clothColor,
+      'clothColor',
+      rank,
+    ).value;
     const face = input.face ?? DEFAULT_AVATAR_CONFIG.face;
     const optional = (id: string | null | undefined, slot: AvatarSlot) =>
       id === null || id === undefined ? [] : [item(id, slot)];
@@ -63,7 +80,7 @@ export class AvatarConfig extends ValueObject<{ value: AvatarConfigData }> {
     return new AvatarConfig({
       body: input.body,
       hair: input.hair,
-      hairColor: ColorHex.create(input.hairColor).value,
+      hairColor,
       outfit: input.outfit,
       accessories: [...accessories],
       frame: input.frame,
@@ -71,6 +88,8 @@ export class AvatarConfig extends ValueObject<{ value: AvatarConfigData }> {
       marking: input.marking ?? null,
       headwear: input.headwear ?? null,
       cape: input.cape ?? null,
+      eyeColor,
+      clothColor,
     });
   }
 

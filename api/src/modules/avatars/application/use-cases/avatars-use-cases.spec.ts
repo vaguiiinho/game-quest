@@ -17,7 +17,7 @@ describe('avatar use cases', () => {
     const g = await buildGame();
     const actorId = g.ana.user.id.value;
     const novice = await g.avatarCatalog.execute({ actorId });
-    expect(novice.items).toHaveLength(53);
+    expect(novice.items).toHaveLength(95);
     const by = (items: typeof novice.items, id: string) => items.find((i) => i.itemId === id)!;
     expect(by(novice.items, 'body-01')).toEqual({
       itemId: 'body-01',
@@ -48,6 +48,8 @@ describe('avatar use cases', () => {
       marking: null,
       headwear: null,
       cape: null,
+      eyeColor: '#5B3A1A',
+      clothColor: 'clan',
     });
     expect(g.users.items.get(g.ana.user.id.value)!.avatarConfig).toMatchObject({
       body: 'body-03',

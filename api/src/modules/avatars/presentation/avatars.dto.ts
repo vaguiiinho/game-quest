@@ -24,4 +24,6 @@ export class UpdateAvatarDto {
   @ValidateIf((_o, v) => v !== null) @IsOptional() @IsString() @MaxLength(64) headwear?:
     string | null;
   @ValidateIf((_o, v) => v !== null) @IsOptional() @IsString() @MaxLength(64) cape?: string | null;
+  @IsOptional() @IsString() @MaxLength(32) eyeColor?: string;
+  @IsOptional() @IsString() @MaxLength(32) clothColor?: string;
 }
