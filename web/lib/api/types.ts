@@ -1,7 +1,7 @@
 import type { PlayerRank } from '@/lib/rank';
 
 /** Papel global (V1.1, ADR 0008). `ADMIN` satisfaz `ORGANIZER`; use `canOrganize` para checar. */
-export type UserRole = 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT';
+export type UserRole = 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT' | 'DEMO';
 /** Papel resolvido numa temporada (`GET /seasons`, `GET /seasons/:id`). Nunca `ADMIN`. */
 export type SeasonRole = 'ORGANIZER' | 'PARTICIPANT';
 /** Status da conta (V1.1, ADR 0007). Só `ACTIVE` usa a API. */
@@ -317,3 +317,11 @@ export const V1_1_ERROR_CODES = [
   'CREST_NOT_UPLOADED', // 422
 ] as const;
 export type V1_1ErrorCode = (typeof V1_1_ERROR_CODES)[number];
+
+/** Códigos novos da V1.4 (conta demo, ADR 0009). `messages.ts` deve cobrir todos. */
+export const V1_4_ERROR_CODES = [
+  'DEMO_ACCOUNT_RESTRICTED', // 403 rota fora da allowlist; socket connect_error / season:join
+  'CANNOT_MODIFY_DEMO', // 403 admin approve/deactivate/change-role
+  'USER_IS_DEMO', // 422 enroll-member
+] as const;
+export type V1_4ErrorCode = (typeof V1_4_ERROR_CODES)[number];

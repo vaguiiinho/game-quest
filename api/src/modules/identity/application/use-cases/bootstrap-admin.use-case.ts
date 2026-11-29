@@ -43,10 +43,10 @@ export class BootstrapAdminUseCase {
       return { userId: user.id.value, action: 'CREATED' };
     }
 
-    if (existing.role === 'PARTICIPANT') {
+    if (existing.role === 'PARTICIPANT' || existing.role === 'DEMO') {
       throw new ConflictError(
         'ADMIN_BOOTSTRAP_CONFLICT',
-        'The e-mail belongs to a participant; refusing to promote it to admin',
+        'The e-mail belongs to a participant or demo account; refusing to promote it to admin',
       );
     }
     const promoted = existing.role === 'ORGANIZER';

@@ -30,6 +30,10 @@ import { SocketServerHolder } from '../infrastructure/socket-server.holder';
 
 export type SeasonJoinAck = { ok: true; role: string } | { ok: false; code: string };
 
+const DEMO_RESTRICTED_CODE = 'DEMO_ACCOUNT_RESTRICTED';
+
+class DemoRestrictedError extends Error {}
+
 const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
   .split(',')
   .map((o) => o.trim())
@@ -66,6 +70,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
           next();
         })
         .catch((error: unknown) => {
+          if (error instanceof DemoRestrictedError) {
+            next(new Error(DEMO_RESTRICTED_CODE));
+            return;
+          }
           this.logger.error(`handshake failed: ${(error as Error).message}`);
           next(new Error('UNAUTHORIZED'));
         });
@@ -79,6 +87,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     if (!claims) return null;
     const account = await this.accounts.resolve(claims.userId);
     if (account?.status !== 'ACTIVE') return null;
+    // V1.4 (D3): a conta demo nao abre socket (deny-by-default)
+    if (account.role === 'DEMO') throw new DemoRestrictedError();
     return { userId: claims.userId, role: account.role };
   }
 
@@ -99,6 +109,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   ): Promise<SeasonJoinAck> {
     const user = (client.data as { user?: AuthenticatedUser }).user;
     const raw = typeof body === 'string' ? body : (body as { seasonId?: unknown } | null)?.seasonId;
+    if (user?.role === 'DEMO') return { ok: false, code: DEMO_RESTRICTED_CODE };
     if (!user || !UniqueEntityId.isValid(raw)) return { ok: false, code: 'VALIDATION_ERROR' };
     const seasonId = raw.toLowerCase();
     try {

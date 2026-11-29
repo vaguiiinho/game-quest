@@ -20,7 +20,7 @@ import { Alert } from '@/components/ui-rpg/Field';
 import { RankBadge } from '@/components/ui-rpg/RankBadge';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { getLeaderboard, getMe, getProgress, getSeason, listMembers, listQuests } from '@/lib/api/reads';
-import { redirectOrganizerToPanel } from '@/lib/guards';
+import { requirePlayerArea } from '@/lib/guards';
 import { isFuture } from '@/lib/time';
 
 type Params = { params: Promise<{ seasonId: string }> };
@@ -74,7 +74,7 @@ async function RankingSection({ seasonId, myClanId, myMemberId, myUserId }: { se
 
 export default async function SeasonHudPage({ params }: Params) {
   const { seasonId } = await params;
-  await redirectOrganizerToPanel();
+  await requirePlayerArea();
   const [season, me, progress] = await Promise.all([getSeason(seasonId), getMe(), getProgress(seasonId)]);
   const p = progress.data;
   const myClan = season.clans.find((c) => c.clanId === season.myClanId);

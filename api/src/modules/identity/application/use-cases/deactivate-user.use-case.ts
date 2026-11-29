@@ -4,7 +4,7 @@ import type { RealtimeNotifier } from '../../../../shared/application/ports/real
 import type { UnitOfWork } from '../../../../shared/application/ports/unit-of-work.port';
 import { ConflictError } from '../../../../shared/domain/errors/domain-error';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
-import { assertAdmin, assertNotSelf, assertTargetNotAdmin, userNotFound } from '../admin-actor';
+import { assertAdmin, assertNotSelf, assertTargetManageable, userNotFound } from '../admin-actor';
 import type { AccountMembershipGateway } from '../ports/account-membership.gateway';
 import type { UserRepository } from '../ports/user.repository';
 
@@ -36,7 +36,7 @@ export class DeactivateUserUseCase {
     const outcome = await this.uow.run(async () => {
       const target = await this.users.findByIdForUpdate(UniqueEntityId.restore(input.userId));
       if (!target) throw userNotFound();
-      assertTargetNotAdmin(target);
+      assertTargetManageable(target);
       if (
         target.role === 'ORGANIZER' &&
         (await this.membership.countOpenSeasonsOrganizedBy(target.id.value)) > 0

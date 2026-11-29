@@ -108,6 +108,35 @@ export class User extends Entity<UserProps> {
     );
   }
 
+  /**
+   * V1.4 (D6, ADR 0009): conta de demonstracao. Nasce ACTIVE, com XP no limiar de LEGEND
+   * (libera todos os itens do avatar) e avatar default.
+   */
+  static createDemo(input: {
+    name: PersonName;
+    email: Email;
+    passwordHash: PasswordHash;
+    now: Date;
+  }): User {
+    const historicalXp = PlayerRank.thresholdOf('LEGEND');
+    return new User(
+      {
+        name: input.name,
+        email: input.email,
+        passwordHash: input.passwordHash,
+        role: 'DEMO',
+        historicalXp,
+        rank: PlayerRank.fromHistoricalXp(historicalXp),
+        avatarConfig: { ...DEFAULT_AVATAR_CONFIG, accessories: [] },
+        createdAt: input.now,
+        status: AccountStatus.active(),
+        statusChangedAt: null,
+        statusChangedById: null,
+      },
+      UniqueEntityId.create(),
+    );
+  }
+
   static restore(id: UniqueEntityId, props: UserProps): User {
     return new User(props, id);
   }
@@ -164,6 +193,9 @@ export class User extends Entity<UserProps> {
   changeRole(role: AssignableRole): void {
     if (this.props.role === 'ADMIN') {
       throw new ForbiddenError('CANNOT_MODIFY_ADMIN', 'Admin accounts cannot be modified');
+    }
+    if (this.props.role === 'DEMO') {
+      throw new ForbiddenError('CANNOT_MODIFY_DEMO', 'The demo account cannot be modified');
     }
     if (this.props.role === role.value) {
       throw new ConflictError('ROLE_UNCHANGED', `User already has role ${role.value}`);

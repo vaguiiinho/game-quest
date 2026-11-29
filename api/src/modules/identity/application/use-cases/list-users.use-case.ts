@@ -29,6 +29,7 @@ export type ListUsersOutput = {
 export const LIST_USERS_DEFAULT_LIMIT = 20;
 export const LIST_USERS_MAX_LIMIT = 50;
 const MAX_QUERY_LENGTH = 80;
+/** `DEMO` nunca e listado nem filtravel (D5). */
 const ROLES = ['ADMIN', 'ORGANIZER', 'PARTICIPANT'] as const;
 
 export class ListUsersUseCase {

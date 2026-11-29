@@ -46,6 +46,11 @@ export class PrismaUserRepository implements UserRepository {
     return this.findById(id);
   }
 
+  async findByEmailForUpdate(email: Email): Promise<User | null> {
+    await this.host.client.$queryRaw`SELECT id FROM users WHERE email = ${email.value} FOR UPDATE`;
+    return this.findByEmail(email);
+  }
+
   async findByEmail(email: Email): Promise<User | null> {
     const row = await this.host.client.user.findUnique({ where: { email: email.value } });
     return row ? toUserDomain(row) : null;
@@ -84,7 +89,7 @@ export class PrismaUserRepository implements UserRepository {
     const rows = await this.host.client.user.findMany({
       where: {
         ...(query.status ? { status: query.status } : {}),
-        ...(query.role ? { role: query.role } : {}),
+        role: query.role ? query.role : { not: 'DEMO' },
         ...(and.length > 0 ? { AND: and } : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -94,7 +99,11 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async countByStatus(): Promise<AccountStatusCounts> {
-    const groups = await this.host.client.user.groupBy({ by: ['status'], _count: { _all: true } });
+    const groups = await this.host.client.user.groupBy({
+      by: ['status'],
+      where: { role: { not: 'DEMO' } },
+      _count: { _all: true },
+    });
     const count = (status: string): number =>
       groups.find((g) => g.status === status)?._count._all ?? 0;
     return {

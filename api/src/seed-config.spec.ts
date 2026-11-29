@@ -1,4 +1,4 @@
-import { resolveAdminSeedConfig } from './seed-config';
+import { resolveAdminSeedConfig, resolveDemoSeedConfig } from './seed-config';
 
 describe('resolveAdminSeedConfig (D4)', () => {
   it('prefers SEED_ADMIN_* and is not deprecated', () => {
@@ -36,6 +36,43 @@ describe('resolveAdminSeedConfig (D4)', () => {
       email: 'admin@gamequest.local',
       password: undefined,
       deprecated: false,
+    });
+  });
+});
+
+describe('resolveDemoSeedConfig (D9)', () => {
+  it('throws in production without both secrets', () => {
+    expect(() => resolveDemoSeedConfig({ NODE_ENV: 'production' })).toThrow();
+    expect(() =>
+      resolveDemoSeedConfig({ NODE_ENV: 'production', SEED_DEMO_EMAIL: 'd@x.com' }),
+    ).toThrow();
+    expect(() =>
+      resolveDemoSeedConfig({
+        NODE_ENV: 'production',
+        SEED_DEMO_EMAIL: '  ',
+        SEED_DEMO_PASSWORD: 'Demo12345',
+      }),
+    ).toThrow();
+  });
+
+  it('uses and trims the secrets in production', () => {
+    expect(
+      resolveDemoSeedConfig({
+        NODE_ENV: 'production',
+        SEED_DEMO_EMAIL: ' d@x.com ',
+        SEED_DEMO_PASSWORD: ' Secret123 ',
+      }),
+    ).toEqual({ email: 'd@x.com', password: 'Secret123' });
+  });
+
+  it('falls back to dev defaults outside production', () => {
+    expect(resolveDemoSeedConfig({})).toEqual({
+      email: 'demo@gamequest.local',
+      password: 'Demo12345',
+    });
+    expect(resolveDemoSeedConfig({ NODE_ENV: 'test', SEED_DEMO_EMAIL: 'd@x.com' })).toEqual({
+      email: 'd@x.com',
+      password: 'Demo12345',
     });
   });
 });

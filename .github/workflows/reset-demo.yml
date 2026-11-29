@@ -1,0 +1,73 @@
+name: Reset demo
+
+# Apaga e recria a conta demo (V1.4, ADR 0009) todo dia as 06:00 UTC (03:00 America/Sao_Paulo)
+# ou manualmente. Usa as mesmas credenciais SSH do deploy. Secrets: SEED_DEMO_EMAIL, SEED_DEMO_PASSWORD.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset-demo:
+    name: Reset da conta demo na VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+    steps:
+      - name: Validar secrets
+        env:
+          SEED_DEMO_EMAIL: ${{ secrets.SEED_DEMO_EMAIL }}
+          SEED_DEMO_PASSWORD: ${{ secrets.SEED_DEMO_PASSWORD }}
+        run: |
+          if [ -z "$SEED_DEMO_EMAIL" ] || [ -z "$SEED_DEMO_PASSWORD" ]; then
+            echo "::error::Defina os secrets SEED_DEMO_EMAIL e SEED_DEMO_PASSWORD no environment production."
+            exit 1
+          fi
+
+      - name: Configurar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName ${VPS_HOST}
+            Port ${VPS_PORT:-22}
+            User ${VPS_USER}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Resetar conta demo na api
+        env:
+          SEED_DEMO_EMAIL: ${{ secrets.SEED_DEMO_EMAIL }}
+          SEED_DEMO_PASSWORD: ${{ secrets.SEED_DEMO_PASSWORD }}
+        # Credenciais vao pelo stdin (nao aparecem na linha de comando do ssh nem do docker).
+        run: |
+          printf '%s\n%s\n' "$SEED_DEMO_EMAIL" "$SEED_DEMO_PASSWORD" | ssh vps '
+            set -eu
+            IFS= read -r SEED_DEMO_EMAIL
+            IFS= read -r SEED_DEMO_PASSWORD
+            export SEED_DEMO_EMAIL SEED_DEMO_PASSWORD
+            docker exec -e SEED_DEMO_EMAIL -e SEED_DEMO_PASSWORD game-quest-api node dist/reset-demo.js
+          '
+
+      - name: Limpar chave SSH
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

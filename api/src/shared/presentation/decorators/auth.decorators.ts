@@ -5,11 +5,18 @@ import type { SeasonRole, UserRole } from '../../domain/roles';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 export const ROLES_KEY = 'roles';
+export const ALLOW_DEMO_KEY = 'allowDemo';
 
 export type RequestWithAuth = Request & { user?: AuthenticatedUser; seasonRole?: SeasonRole };
 
 /** Rota sem autenticacao. */
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
+
+/**
+ * Libera a rota para a conta `DEMO` (V1.4, ADR 0009). Sem este decorator, toda rota autenticada
+ * recusa `DEMO` (deny-by-default). Allowlist fechada e travada por teste de inventario.
+ */
+export const AllowDemo = (): MethodDecorator & ClassDecorator => SetMetadata(ALLOW_DEMO_KEY, true);
 
 /** Restringe a rota a papeis globais (RolesGuard). */
 export const Roles = (...roles: UserRole[]): MethodDecorator & ClassDecorator =>

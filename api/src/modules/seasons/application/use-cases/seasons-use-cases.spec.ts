@@ -497,6 +497,13 @@ describe('Members', () => {
     await expect(
       f.enrollMember.execute({ ...base, participantEmail: f.addUser('ADMIN', 'Root').email }),
     ).rejects.toMatchObject({ code: 'USER_IS_ORGANIZER' });
+    // R30: USER_IS_DEMO (antes de USER_NOT_ACTIVE)
+    await expect(
+      f.enrollMember.execute({
+        ...base,
+        participantEmail: f.addUser('DEMO', 'Demo', 'DEACTIVATED').email,
+      }),
+    ).rejects.toMatchObject({ code: 'USER_IS_DEMO', category: 'VALIDATION' });
     for (const status of ['PENDING_APPROVAL', 'DEACTIVATED'] as const) {
       await expect(
         f.enrollMember.execute({

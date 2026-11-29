@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser } from '../../../shared/presentation/decorators/auth.decorators';
+import { AllowDemo, CurrentUser } from '../../../shared/presentation/decorators/auth.decorators';
 import {
   GetCurrentUserOutput,
   GetCurrentUserUseCase,
@@ -11,6 +11,7 @@ export class MeController {
   constructor(private readonly getCurrentUser: GetCurrentUserUseCase) {}
 
   @Get()
+  @AllowDemo()
   me(@CurrentUser() user: AuthenticatedUser): Promise<GetCurrentUserOutput> {
     return this.getCurrentUser.execute({ userId: user.userId });
   }

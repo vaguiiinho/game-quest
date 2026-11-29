@@ -46,6 +46,11 @@ const ROLE: Record<UserRole, { label: string; cls: string; icon: ReactNode }> = 
     cls: 'border-slate-400 text-slate-300',
     icon: <path d="M13 2L5 10M3 9l4 4M2 14l2-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
   },
+  DEMO: {
+    label: 'Conta demo',
+    cls: 'border-sky-400 text-sky-300',
+    icon: <path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM8 7v4M8 4.8v.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />,
+  },
 };
 
 export function AccountStatusBadge({ status }: { status: AccountStatus }) {

@@ -1,4 +1,4 @@
-import { canOrganize, isUserRole, roleSatisfies, type UserRole } from './roles';
+import { canOrganize, isDemo, isUserRole, roleSatisfies, type UserRole } from './roles';
 
 describe('roles (R25)', () => {
   const matrix: [UserRole, UserRole, boolean][] = [
@@ -11,6 +11,13 @@ describe('roles (R25)', () => {
     ['PARTICIPANT', 'ADMIN', false],
     ['PARTICIPANT', 'ORGANIZER', false],
     ['PARTICIPANT', 'PARTICIPANT', true],
+    ['DEMO', 'ADMIN', false],
+    ['DEMO', 'ORGANIZER', false],
+    ['DEMO', 'PARTICIPANT', false],
+    ['DEMO', 'DEMO', true],
+    ['ADMIN', 'DEMO', false],
+    ['ORGANIZER', 'DEMO', false],
+    ['PARTICIPANT', 'DEMO', false],
   ];
 
   it.each(matrix)('roleSatisfies(%s, %s) = %s', (actual, required, expected) => {
@@ -21,11 +28,14 @@ describe('roles (R25)', () => {
     expect(canOrganize('ADMIN')).toBe(true);
     expect(canOrganize('ORGANIZER')).toBe(true);
     expect(canOrganize('PARTICIPANT')).toBe(false);
+    expect(canOrganize('DEMO')).toBe(false);
   });
 
-  it('isUserRole valida os tres papeis', () => {
-    expect(['ADMIN', 'ORGANIZER', 'PARTICIPANT'].every(isUserRole)).toBe(true);
+  it('isUserRole valida os quatro papeis', () => {
+    expect(['ADMIN', 'ORGANIZER', 'PARTICIPANT', 'DEMO'].every(isUserRole)).toBe(true);
     expect(isUserRole('ROOT')).toBe(false);
     expect(isUserRole(undefined)).toBe(false);
+    expect(isDemo('DEMO')).toBe(true);
+    expect(isDemo('ADMIN')).toBe(false);
   });
 });

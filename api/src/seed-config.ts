@@ -32,3 +32,26 @@ export function resolveAdminSeedConfig(env: Record<string, string | undefined>):
   }
   return { email: 'admin@gamequest.local', password: undefined, deprecated: false };
 }
+
+export type DemoSeedConfig = { email: string; password: string };
+
+const DEMO_DEV_DEFAULTS: DemoSeedConfig = { email: 'demo@gamequest.local', password: 'Demo12345' };
+
+/**
+ * Credenciais da conta demo (V1.4, D9). Em `NODE_ENV=production` `SEED_DEMO_EMAIL` e
+ * `SEED_DEMO_PASSWORD` sao obrigatorias (apos trim); fora dela usa os defaults de dev.
+ */
+export function resolveDemoSeedConfig(env: Record<string, string | undefined>): DemoSeedConfig {
+  const email = env.SEED_DEMO_EMAIL?.trim() || undefined;
+  const password = env.SEED_DEMO_PASSWORD?.trim() || undefined;
+  if (env.NODE_ENV === 'production') {
+    if (!email || !password) {
+      throw new Error('SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD are required in production');
+    }
+    return { email, password };
+  }
+  return {
+    email: email ?? DEMO_DEV_DEFAULTS.email,
+    password: password ?? DEMO_DEV_DEFAULTS.password,
+  };
+}

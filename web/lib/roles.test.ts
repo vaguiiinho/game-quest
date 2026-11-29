@@ -1,4 +1,4 @@
-import { canOrganize, homeForRole, isAdmin, isUserRole } from './roles';
+import { canOrganize, homeForRole, isAdmin, isDemo, isUserRole } from './roles';
 
 describe('roles', () => {
   it('follows the R25 matrix', () => {
@@ -13,9 +13,17 @@ describe('roles', () => {
     expect(homeForRole('ADMIN')).toBe('/organizer/seasons');
     expect(homeForRole('ORGANIZER')).toBe('/organizer/seasons');
     expect(homeForRole('PARTICIPANT')).toBe('/seasons');
+    expect(homeForRole('DEMO')).toBe('/avatar');
   });
   it('validates role values', () => {
     expect(isUserRole('ADMIN')).toBe(true);
+    expect(isUserRole('DEMO')).toBe(true);
     expect(isUserRole('ROOT')).toBe(false);
+  });
+  it('keeps DEMO outside the hierarchy', () => {
+    expect(isDemo('DEMO')).toBe(true);
+    expect(isDemo('ADMIN')).toBe(false);
+    expect(canOrganize('DEMO')).toBe(false);
+    expect(isAdmin('DEMO')).toBe(false);
   });
 });

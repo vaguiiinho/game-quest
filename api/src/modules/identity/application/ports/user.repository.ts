@@ -24,9 +24,11 @@ export interface UserRepository {
    */
   findByIdForUpdate(id: UniqueEntityId): Promise<User | null>;
   findByEmail(email: Email): Promise<User | null>;
+  /** Le por e-mail travando a linha (`FOR UPDATE`) dentro da transacao corrente (V1.4, reset). */
+  findByEmailForUpdate(email: Email): Promise<User | null>;
   findManyByIds(ids: UniqueEntityId[]): Promise<User[]>;
   existsByEmail(email: Email): Promise<boolean>;
-  /** Ordem `createdAt desc, id desc` (keyset). */
+  /** Nunca inclui contas `DEMO` (D5), nem nos itens nem em `countByStatus`. Ordem `createdAt desc, id desc` (keyset). */
   list(query: UserListQuery): Promise<User[]>;
   countByStatus(): Promise<AccountStatusCounts>;
   /** Upsert (update grava nome/e-mail/hash/papel/status mas nao toca historicalXp/rank/avatarConfig). Viola unicidade de e-mail => ConflictError `EMAIL_ALREADY_IN_USE`. */

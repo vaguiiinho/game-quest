@@ -43,6 +43,9 @@ export class EnrollMemberUseCase {
     if (user.role === 'ORGANIZER' || user.role === 'ADMIN') {
       throw new ValidationError('Organizers cannot be season members', 'USER_IS_ORGANIZER');
     }
+    if (user.role === 'DEMO') {
+      throw new ValidationError('The demo account cannot be enrolled', 'USER_IS_DEMO');
+    }
     if (user.status !== 'ACTIVE') {
       throw new ValidationError('The user account is not active', 'USER_NOT_ACTIVE');
     }

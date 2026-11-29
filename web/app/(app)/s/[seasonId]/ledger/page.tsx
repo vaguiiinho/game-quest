@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { LedgerTable } from '@/components/hud/LedgerTable';
 import { PageHeader } from '@/components/ui-rpg/PageHeader';
 import { getLedger } from '@/lib/api/reads';
-import { redirectOrganizerToPanel } from '@/lib/guards';
+import { requirePlayerArea } from '@/lib/guards';
 
 export default async function LedgerPage({ params, searchParams }: { params: Promise<{ seasonId: string }>; searchParams: Promise<{ cursor?: string }> }) {
-  await redirectOrganizerToPanel();
+  await requirePlayerArea();
   const [{ seasonId }, { cursor }] = await Promise.all([params, searchParams]);
   const page = await getLedger(seasonId, { cursor });
   return (

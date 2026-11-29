@@ -19,6 +19,10 @@ export class InMemoryUserRepository implements UserRepository {
     return this.findById(id);
   }
 
+  findByEmailForUpdate(email: Email): Promise<User | null> {
+    return this.findByEmail(email);
+  }
+
   findByEmail(email: Email): Promise<User | null> {
     return Promise.resolve([...this.items.values()].find((u) => u.email.equals(email)) ?? null);
   }
@@ -36,7 +40,7 @@ export class InMemoryUserRepository implements UserRepository {
     const { after } = query;
     const rows = [...this.items.values()]
       .filter((u) => !query.status || u.status.value === query.status)
-      .filter((u) => !query.role || u.role === query.role)
+      .filter((u) => (query.role ? u.role === query.role : u.role !== 'DEMO'))
       .filter(
         (u) =>
           !needle || u.name.value.toLowerCase().includes(needle) || u.email.value.includes(needle),
@@ -55,7 +59,7 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   countByStatus(): Promise<AccountStatusCounts> {
-    const all = [...this.items.values()];
+    const all = [...this.items.values()].filter((u) => u.role !== 'DEMO');
     const count = (s: string): number => all.filter((u) => u.status.value === s).length;
     return Promise.resolve({
       pending: count('PENDING_APPROVAL'),

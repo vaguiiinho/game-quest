@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { BootstrapAdminUseCase } from './modules/identity/application/use-cases/bootstrap-admin.use-case';
 import { resolveAdminSeedConfig } from './seed-config';
+import { resetDemo } from './reset-demo';
 import { Email } from './modules/identity/domain/email.vo';
 import { RegisterParticipantUseCase } from './modules/identity/application/use-cases/register-participant.use-case';
 import { BcryptPasswordHasher } from './modules/identity/infrastructure/bcrypt-password-hasher';
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
         });
       }
     }
+    if (process.env.NODE_ENV !== 'production') await resetDemo(process.env);
     console.log(
       created.length
         ? `Seed created: ${created.join(', ')}`

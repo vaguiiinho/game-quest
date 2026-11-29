@@ -30,6 +30,13 @@ export class PlayerRank extends ValueObject<{ value: PlayerRankName }> {
     return new PlayerRank(current);
   }
 
+  /** XP historico minimo de uma patente (sem numero magico nos chamadores). */
+  static thresholdOf(rank: PlayerRankName): number {
+    const entry = RANK_THRESHOLDS.find((t) => t.rank === rank);
+    if (!entry) throw new ValidationError(`Unknown rank "${rank}"`, 'INVALID_RANK');
+    return entry.xp;
+  }
+
   get value(): PlayerRankName {
     return this.props.value;
   }

@@ -6,13 +6,13 @@ import { MotionList } from '@/features/motion/MotionList';
 import { formatDate } from '@/lib/format';
 import { orNull } from '@/lib/api/safe';
 import { getSeason, listSeasons } from '@/lib/api/reads';
-import { redirectOrganizerToPanel } from '@/lib/guards';
+import { requirePlayerArea } from '@/lib/guards';
 import type { Season } from '@/lib/api/types';
 
 export const metadata = { title: 'Temporadas | Game Quest' };
 
 export default async function SeasonsPage() {
-  await redirectOrganizerToPanel();
+  await requirePlayerArea();
   const seasons = await listSeasons();
   // Clã do jogador: leitura existente por temporada; falha isolada não derruba a lista.
   const details = new Map<string, Season | null>(

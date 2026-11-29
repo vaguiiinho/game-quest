@@ -1,4 +1,4 @@
-import { V1_1_ERROR_CODES } from '@/lib/api/types';
+import { V1_1_ERROR_CODES, V1_4_ERROR_CODES } from '@/lib/api/types';
 import { hasMessageForCode, messageForCode } from './messages';
 
 describe('messageForCode', () => {
@@ -18,6 +18,12 @@ describe('messageForCode', () => {
   });
   it('covers every V1.1 error code (frozen contract)', () => {
     for (const c of V1_1_ERROR_CODES) expect(hasMessageForCode(c)).toBe(true);
+  });
+  it('covers every V1.4 error code with the spec copy', () => {
+    for (const c of V1_4_ERROR_CODES) expect(hasMessageForCode(c)).toBe(true);
+    expect(messageForCode('DEMO_ACCOUNT_RESTRICTED')).toBe('Recurso indisponível na conta demo.');
+    expect(messageForCode('CANNOT_MODIFY_DEMO')).toBe('A conta demo não pode ser alterada.');
+    expect(messageForCode('USER_IS_DEMO')).toBe('A conta demo não pode ser inscrita em temporadas.');
   });
   it('tells pending and deactivated accounts apart', () => {
     expect(messageForCode('ACCOUNT_PENDING_APPROVAL')).toMatch(/aguardando aprovação/i);

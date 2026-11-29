@@ -19,9 +19,13 @@ export function assertNotSelf(actorId: string, userId: string): void {
   }
 }
 
-export function assertTargetNotAdmin(target: User): void {
+/** ADMIN => `CANNOT_MODIFY_ADMIN`; DEMO (V1.4, R31) => `CANNOT_MODIFY_DEMO`. */
+export function assertTargetManageable(target: User): void {
   if (target.role === 'ADMIN') {
     throw new ForbiddenError('CANNOT_MODIFY_ADMIN', 'Admin accounts cannot be modified');
+  }
+  if (target.role === 'DEMO') {
+    throw new ForbiddenError('CANNOT_MODIFY_DEMO', 'The demo account cannot be modified');
   }
 }
 

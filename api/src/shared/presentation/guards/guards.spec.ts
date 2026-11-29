@@ -8,14 +8,20 @@ import type { RequestWithAuth } from '../decorators/auth.decorators';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 
-function ctx(request: Partial<RequestWithAuth>, roles?: UserRole[], isPublic = false) {
+function ctx(
+  request: Partial<RequestWithAuth>,
+  roles?: UserRole[],
+  isPublic = false,
+  allowDemo = false,
+) {
   const context = {
     getHandler: () => 'handler',
     getClass: () => 'class',
     switchToHttp: () => ({ getRequest: () => request }),
   } as unknown as ExecutionContext;
   const reflector = {
-    getAllAndOverride: (key: string) => (key === 'isPublic' ? isPublic : roles),
+    getAllAndOverride: (key: string) =>
+      key === 'isPublic' ? isPublic : key === 'allowDemo' ? allowDemo : roles,
   } as unknown as Reflector;
   return { context, reflector };
 }
@@ -71,8 +77,13 @@ describe('JwtAuthGuard (ADR 0007)', () => {
 });
 
 describe('RolesGuard (R25)', () => {
-  const run = (role: UserRole | null, required?: UserRole[]) => {
-    const { context, reflector } = ctx(role ? { user: { userId: 'u', role } } : {}, required);
+  const run = (role: UserRole | null, required?: UserRole[], allowDemo = false) => {
+    const { context, reflector } = ctx(
+      role ? { user: { userId: 'u', role } } : {},
+      required,
+      false,
+      allowDemo,
+    );
     return new RolesGuard(reflector).canActivate(context);
   };
 
@@ -95,6 +106,30 @@ describe('RolesGuard (R25)', () => {
     expect(run('PARTICIPANT', ['PARTICIPANT'])).toBe(true);
     expect(() => run('PARTICIPANT', ['ORGANIZER'])).toThrow(ForbiddenError);
     expect(() => run('ADMIN', ['PARTICIPANT'])).toThrow(ForbiddenError);
+  });
+
+  describe('DEMO deny-by-default (V1.4, ADR 0009)', () => {
+    it('without @AllowDemo => 403 DEMO_ACCOUNT_RESTRICTED, even without @Roles', () => {
+      expect(() => run('DEMO')).toThrow(ForbiddenError);
+      expect(() => run('DEMO')).toThrow(
+        expect.objectContaining({ code: 'DEMO_ACCOUNT_RESTRICTED' }),
+      );
+      expect(() => run('DEMO', ['PARTICIPANT'])).toThrow(
+        expect.objectContaining({ code: 'DEMO_ACCOUNT_RESTRICTED' }),
+      );
+    });
+    it('with @AllowDemo => passes', () => {
+      expect(run('DEMO', undefined, true)).toBe(true);
+    });
+    it('@AllowDemo + @Roles(PARTICIPANT) => 403 FORBIDDEN_ROLE', () => {
+      expect(() => run('DEMO', ['PARTICIPANT'], true)).toThrow(
+        expect.objectContaining({ code: 'FORBIDDEN_ROLE' }),
+      );
+    });
+    it('other roles are unaffected by @AllowDemo being absent', () => {
+      expect(run('PARTICIPANT')).toBe(true);
+      expect(run('ADMIN', ['ORGANIZER'])).toBe(true);
+    });
   });
 
   it('rejects when there is no authenticated user', () => {

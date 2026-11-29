@@ -4,6 +4,7 @@ import { resolveRedirect } from './proxy';
 const future = Math.floor(Date.now() / 1000) + 3600;
 const org = makeToken({ sub: 'o', role: 'ORGANIZER', exp: future });
 const part = makeToken({ sub: 'p', role: 'PARTICIPANT', exp: future });
+const demo = makeToken({ sub: 'd', role: 'DEMO', exp: future });
 const admin = makeToken({ sub: 'a', role: 'ADMIN', exp: future });
 
 describe('proxy resolveRedirect (authentication only)', () => {
@@ -19,6 +20,12 @@ describe('proxy resolveRedirect (authentication only)', () => {
       expect(resolveRedirect('/register', t)).toBe('/home');
       expect(resolveRedirect('/', t)).toBe('/home');
     }
+  });
+  it('accepts a DEMO cookie without sending it back to /login (no login loop)', () => {
+    expect(resolveRedirect('/avatar', demo)).toBeNull();
+    expect(resolveRedirect('/seasons', demo)).toBeNull();
+    expect(resolveRedirect('/login', demo)).toBe('/home');
+    expect(resolveRedirect('/', demo)).toBe('/home');
   });
   it('does not route by role anymore (layouts do it with getMe)', () => {
     expect(resolveRedirect('/organizer/seasons', part)).toBeNull();

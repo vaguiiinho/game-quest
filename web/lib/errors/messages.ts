@@ -60,6 +60,9 @@ const MESSAGES: Record<string, string> = {
   INVALID_CREST_TYPE: 'Tipo de brasão não permitido (use PNG, JPG ou WebP).',
   CREST_TOO_LARGE: 'Brasão acima de 2 MB.',
   CREST_NOT_UPLOADED: 'Não encontramos o brasão enviado. Envie a imagem novamente.',
+  DEMO_ACCOUNT_RESTRICTED: 'Recurso indisponível na conta demo.',
+  CANNOT_MODIFY_DEMO: 'A conta demo não pode ser alterada.',
+  USER_IS_DEMO: 'A conta demo não pode ser inscrita em temporadas.',
   NETWORK_ERROR: 'Não foi possível falar com o servidor. Tente novamente.',
   UNKNOWN_ERROR: 'Algo deu errado. Tente novamente.',
 };

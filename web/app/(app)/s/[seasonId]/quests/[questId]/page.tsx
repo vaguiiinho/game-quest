@@ -13,10 +13,10 @@ import { formatDateTime } from '@/lib/format';
 import { isFuture } from '@/lib/time';
 import { messageForCode } from '@/lib/errors/messages';
 import { getQuest, getSeason, getSubmission } from '@/lib/api/reads';
-import { redirectOrganizerToPanel } from '@/lib/guards';
+import { requirePlayerArea } from '@/lib/guards';
 
 export default async function QuestPage({ params }: { params: Promise<{ seasonId: string; questId: string }> }) {
-  await redirectOrganizerToPanel();
+  await requirePlayerArea();
   const { seasonId, questId } = await params;
   const [{ data: quest, code }, season] = await Promise.all([getQuest(questId), getSeason(seasonId)]);
   if (!quest) return <StateBlock kind="error" title={messageForCode(code)} action={{ href: `/s/${seasonId}`, label: 'Voltar ao HUD' }} />;
