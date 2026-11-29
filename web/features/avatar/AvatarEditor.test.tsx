@@ -294,5 +294,5 @@ describe('AvatarEditor', () => {
     await openTab(/^Chapéus/);
     screen.getByRole('radio', { name: /Elmo alado/ }).focus();
     expect(await axeViolations(container)).toEqual([]);
-  });
+   }, 30_000); // axe 3x sobre o SVG grande passa de 5s no CI
 });
