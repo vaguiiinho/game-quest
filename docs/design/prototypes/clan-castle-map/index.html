@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa dos clãs</title>
+<meta name="claude:search" content="Protótipo interativo de um mapa de jogo: uma ilha isométrica com um castelo por clã, que evolui em cinco níveis conforme a média de XP por membro. Dá para escolher quantos clãs aparecem, selecionar um castelo, ver a classificação e simular ganho de XP. Visual escuro de fantasia medieval.">
+<style>
+/* Tema único escuro, igual ao produto. Cores dos tokens de web/app/globals.css. */
+:root {
+  --ink-950:#0b1220; --ink-900:#111a2e; --ink-800:#1b2740; --line:#334155; --fg:#e8edf7; --muted:#a3afc6;
+  --gold-300:#fde68a; --gold-400:#fbbf24; --gold-500:#d4a017;
+  --display: Cinzel,"Trajan Pro",Georgia,serif; --body: ui-sans-serif,system-ui,sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ink-950); color:var(--fg); font:15px/1.5 var(--body); }
+.wrap { max-width:1280px; margin:0 auto; padding:20px 16px 56px; display:grid; gap:20px; }
+header { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:end; justify-content:space-between; }
+h1,h2,h3 { font-family:var(--display); margin:0; text-wrap:balance; }
+h1 { font-size:clamp(1.5rem,4vw,2.1rem); color:var(--gold-300); }
+h2 { font-size:1.15rem; color:var(--gold-300); }
+p { margin:0; color:var(--muted); max-width:68ch; }
+button { font:600 .875rem var(--body); color:var(--fg); background:var(--ink-800); border:1px solid var(--line); border-radius:8px; min-height:44px; padding:0 14px; cursor:pointer; }
+button:hover { border-color:var(--gold-500); }
+button[aria-pressed=true] { border-color:var(--gold-400); color:var(--gold-300); }
+button.primary { background:linear-gradient(180deg,#fcd34d,#d99a10); color:#1c1402; border-color:#8a6410; }
+:focus-visible { outline:3px solid var(--gold-400); outline-offset:2px; }
+.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.bar > span { color:var(--muted); font-size:.875rem; margin-right:4px; }
+.board { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) 320px; align-items:start; }
+.map { position:relative; border:2px solid var(--gold-500); border-radius:12px; overflow:hidden; background:#0a1830; }
+.map svg { display:block; width:100%; height:auto; }
+.side { display:grid; gap:16px; min-width:0; }
+.panel { background:linear-gradient(180deg,var(--ink-900),#0d1526); border:1px solid var(--line); border-radius:12px; padding:16px; display:grid; gap:12px; }
+.panel dl { display:grid; grid-template-columns:auto auto; gap:6px 12px; margin:0; }
+.panel dt { color:var(--muted); } .panel dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+.meter { height:10px; border-radius:99px; background:#0a1120; border:1px solid var(--line); overflow:hidden; }
+.meter i { display:block; height:100%; border-radius:99px; transition:width .5s cubic-bezier(.16,1,.3,1); }
+.rank { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.rank button { width:100%; display:grid; grid-template-columns:28px 14px minmax(0,1fr) auto; gap:8px; align-items:center; text-align:left; background:none; }
+.rank .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rank small { display:block; color:var(--muted); font-weight:400; }
+.dot { width:14px; height:14px; border-radius:4px; }
+.levels { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+.levels figure { margin:0; background:radial-gradient(circle at 50% 70%,#24443f,#101b2f 72%); border:1px solid var(--line); border-radius:12px; padding:8px 8px 14px; text-align:center; }
+.levels svg { width:100%; height:150px; }
+.levels b { font-family:var(--display); display:block; } .levels small { color:var(--muted); }
+.live { position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#111a2ef0; border:1px solid var(--gold-400); color:var(--gold-300); border-radius:99px; padding:8px 18px; font-weight:600; opacity:0; transition:opacity .25s; pointer-events:none; max-width:92%; text-align:center; }
+.live.on { opacity:1; }
+.castle,.plate { cursor:pointer; outline:none; }
+.castle .halo { opacity:0; transition:opacity .2s; }
+.castle:hover .halo, .castle.sel .halo { opacity:.85; }
+.castle:focus-visible .halo { opacity:1; stroke:#fbbf24; stroke-width:4; }
+.castle .body { transform-box:fill-box; transform-origin:50% 90%; }
+.castle.up .body { animation:rise .9s cubic-bezier(.16,1,.3,1); }
+.castle .burst { opacity:0; transform-box:fill-box; transform-origin:center; }
+.castle.up .burst { animation:burst 1.2s ease-out; }
+.flag { transform-box:fill-box; transform-origin:0 50%; animation:wave 2.6s ease-in-out infinite; }
+.fire { transform-box:fill-box; transform-origin:50% 100%; animation:flick .5s ease-in-out infinite alternate; }
+.twinkle { animation:tw 3.4s ease-in-out infinite; }
+.drift { animation:drift 46s linear infinite alternate; }
+@keyframes rise { 0%{transform:scale(1,.35)} 60%{transform:scale(1.04,1.08)} 100%{transform:none} }
+@keyframes burst { 0%{opacity:.95;transform:scale(.3)} 100%{opacity:0;transform:scale(1.9)} }
+@keyframes wave { 50%{transform:skewY(7deg) scaleX(.9)} }
+@keyframes flick { to{transform:scale(.86,1.16)} }
+@keyframes tw { 50%{opacity:.45} }
+@keyframes drift { to{transform:translateX(110px)} }
+@media (max-width:900px) { .board { grid-template-columns:minmax(0,1fr); } }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Mapa dos clãs</h1>
+      <p>Cada clã tem um castelo, que cresce com a média de XP por membro. Dados fictícios.</p>
+    </div>
+    <div class="bar" role="group" aria-label="Quantidade de clãs"><span>Clãs</span><button data-n="2">2</button><button data-n="4">4</button><button data-n="6">6</button><button data-n="8">8</button></div>
+  </header>
+
+  <div class="board">
+    <div class="side">
+      <div class="map"><div id="map"></div><div class="live" id="live" role="status"></div></div>
+      <h2>Os cinco níveis</h2>
+      <div class="levels" id="levels"></div>
+    </div>
+    <div class="side">
+      <section class="panel" id="detail" aria-label="Clã selecionado"></section>
+      <section class="panel" aria-labelledby="rk"><h2 id="rk">Classificação</h2><ol class="rank" id="rank"></ol></section>
+    </div>
+  </div>
+</div>
+
+<script>
+const LEVELS = [
+  { name:'Acampamento', min:0 }, { name:'Paliçada', min:150 }, { name:'Forte', min:400 },
+  { name:'Castelo', min:900 }, { name:'Cidadela', min:1800 },
+];
+const EMBLEMS = [
+  '<path d="M24 3l4 5 6-3 2 6 6 1-2 6 5 4-5 4 2 6-6 1-2 6-6-3-4 5-4-5-6 3-2-6-6-1 2-6-5-4 5-4-2-6 6-1 2-6 6 3z"/>',
+  '<path d="M6 38l8-20-4-12 10 8 8-8 2 10 10-2-6 10 2 14-12-6-8 10z"/>',
+  '<path d="M8 36q2-18 16-22l6-8 4 8 10 4-8 4q4 12-8 20-12-2-20-6z"/>',
+  '<path d="M6 5l11 9h14l11-9-2 18-8 18H16L8 23z"/>',
+  '<path d="M11 43V17h4V9h5v6h8V9h5v8h4v26z"/>',
+  '<path d="M24 3l5.9 12.2 13.4 1.8-9.7 9.4 2.3 13.3L24 33.4l-11.9 6.3 2.3-13.3-9.7-9.4 13.4-1.8z"/>',
+];
+const CLANS = [
+  { name:'Fênix', color:'#EF4444', e:0, leader:'Ana', members:6, xp:12600 },
+  { name:'Dragão', color:'#10B981', e:1, leader:'Beto', members:5, xp:5200 },
+  { name:'Grifo', color:'#3B82F6', e:2, leader:'Caio', members:4, xp:2350 },
+  { name:'Lobo', color:'#8B5CF6', e:3, leader:'Duda', members:5, xp:1100 },
+  { name:'Guardiões', color:'#F59E0B', e:4, leader:'Enzo', members:3, xp:270 },
+  { name:'Estrela', color:'#EC4899', e:5, leader:'Flávia', members:6, xp:6900 },
+  { name:'Tempestade', color:'#06B6D4', e:1, leader:'Gabi', members:4, xp:1900 },
+  { name:'Carvalho', color:'#84CC16', e:3, leader:null, members:4, xp:820 },
+];
+const WIDE = { w:1200, h:760, c:[600,412], s:1, slots:{
+  2:[[300,440],[900,440]], 4:[[345,305],[855,305],[345,565],[855,565]],
+  6:[[365,290],[835,290],[205,440],[995,440],[375,590],[825,590]],
+  8:[[330,300],[600,255],[870,300],[185,440],[1015,440],[340,592],[600,632],[860,592]] } };
+const TALL = { w:480, h:980, c:[240,520], s:.84, slots:{
+  2:[[240,300],[240,790]], 4:[[130,320],[350,320],[130,760],[350,760]],
+  6:[[240,215],[118,385],[362,385],[118,690],[362,690],[240,860]],
+  8:[[140,225],[345,225],[112,400],[368,400],[112,670],[368,670],[140,850],[345,850]] } };
+
+let count = 6, sel = 3;
+const fmt = n => n.toLocaleString('pt-BR');
+const avg = c => Math.floor(c.xp / c.members);
+const levelOf = c => LEVELS.findLastIndex(l => avg(c) >= l.min);
+const ranking = () => CLANS.slice(0, count).map((c, i) => ({ c, i })).sort((a, b) => b.c.xp - a.c.xp || a.i - b.i);
+
+/* ---- Projeção isométrica: x desce para a direita, y desce para a esquerda, z sobe. ---- */
+const P = (x, y, z) => [((x - y) * .866).toFixed(1), ((x + y) * .5 - z).toFixed(1)].join(',');
+const poly = (pts, fill, extra = '') => `<polygon points="${pts.join(' ')}" fill="${fill}" ${extra}/>`;
+const mix = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + parseInt(to.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const STONE = ['#e3e7f0', '#a9b2c7', '#6c7690'], PALE = ['#f5f1e4', '#c9c3b2', '#857f78'], WOOD = ['#c99a63', '#99683b', '#6a4526'];
+const shades = c => [mix(c, '#ffffff', .28), c, mix(c, '#000000', .38)];
+
+function box(x, y, z, w, d, h, p) {
+  const a = x - w / 2, b = x + w / 2, c = y - d / 2, e = y + d / 2, t = z + h;
+  return poly([P(a, e, z), P(b, e, z), P(b, e, t), P(a, e, t)], p[1]) + poly([P(b, c, z), P(b, e, z), P(b, e, t), P(b, c, t)], p[2]) + poly([P(a, c, t), P(b, c, t), P(b, e, t), P(a, e, t)], p[0]);
+}
+/* ameias nas quatro bordas do topo */
+function crenels(x, y, z, w, d, p, step = 8) {
+  const list = [], n = Math.max(2, Math.round(w / step)), m = Math.max(2, Math.round(d / step));
+  for (let i = 0; i <= n; i++) for (const s of [-1, 1]) list.push([x - w / 2 + w * i / n, y + s * d / 2]);
+  for (let i = 1; i < m; i++) for (const s of [-1, 1]) list.push([x + s * w / 2, y - d / 2 + d * i / m]);
+  return list.sort((q, r) => q[0] + q[1] - r[0] - r[1]).map(([u, v]) => box(u, v, z, 4, 4, 5, p)).join('');
+}
+function hip(x, y, z, w, d, h, p) {
+  const a = x - w / 2, b = x + w / 2, c = y - d / 2, e = y + d / 2, k = P(x, y, z + h);
+  return poly([P(a, c, z), P(a, e, z), k], p[0]) + poly([P(a, c, z), P(b, c, z), k], p[1]) + poly([P(a, e, z), P(b, e, z), k], p[1]) + poly([P(b, c, z), P(b, e, z), k], p[2]);
+}
+function round(x, y, z, r, h, grad) {
+  const [cx, by] = P(x, y, z).split(',').map(Number), rx = r * 1.225, ry = r * .707, ty = by - h;
+  return `<path d="M${cx - rx} ${ty}V${by}A${rx} ${ry} 0 0 0 ${cx + rx} ${by}V${ty}Z" fill="url(#${grad})"/><ellipse cx="${cx}" cy="${ty}" rx="${rx}" ry="${ry}" fill="#dfe4ef"/>`;
+}
+function cone(x, y, z, r, h, grad) {
+  const [cx, by] = P(x, y, z).split(',').map(Number), rx = r * 1.225, ry = r * .707;
+  return `<path d="M${cx - rx} ${by}L${cx} ${by - h}L${cx + rx} ${by}A${rx} ${ry} 0 0 1 ${cx - rx} ${by}Z" fill="url(#${grad})"/>`;
+}
+function flag(x, y, z, h, color, s = 1) {
+  const [cx, by] = P(x, y, z).split(',').map(Number), t = by - h;
+  return `<path d="M${cx} ${by}V${t}" stroke="#e9d8a6" stroke-width="1.8"/><path class="flag" d="M${cx} ${t}l${17 * s} ${4 * s}-${5 * s} ${4 * s} ${5 * s} ${5 * s}-${17 * s} ${1 * s}z" fill="${color}" stroke="#0004"/>`;
+}
+const win = (x, y, z, face, w = 4, h = 8) => { // janela acesa na face esquerda (y+) ou direita (x+)
+  const q = face === 'l' ? [P(x - w / 2, y, z), P(x + w / 2, y, z), P(x + w / 2, y, z + h), P(x - w / 2, y, z + h)] : [P(x, y - w / 2, z), P(x, y + w / 2, z), P(x, y + w / 2, z + h), P(x, y - w / 2, z + h)];
+  return poly(q, '#ffd47a', 'class="twinkle"');
+};
+const slit = (x, y, z, r) => { const [cx, cy] = P(x, y, z).split(',').map(Number); return `<rect x="${cx - 1.6 - r * .3}" y="${cy}" width="3.4" height="8" rx="1.7" fill="#ffd47a" class="twinkle"/>`; };
+function gate(x, y, z, w, h) { // arco do portão na face esquerda
+  return poly([P(x - w / 2, y, z), P(x + w / 2, y, z), P(x + w / 2, y, z + h * .7), P(x, y, z + h), P(x - w / 2, y, z + h * .7)], '#2a1a12') + poly([P(x - w / 2 + 2.5, y, z), P(x + w / 2 - 2.5, y, z), P(x + w / 2 - 2.5, y, z + h * .62), P(x, y, z + h * .84), P(x - w / 2 + 2.5, y, z + h * .62)], '#f3a94a', 'opacity=".75"');
+}
+const fire = (x, y) => { const [cx, cy] = P(x, y, 0).split(',').map(Number); return `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="13" fill="#ffb347" opacity=".22"/><path d="M${cx - 8} ${cy + 2}l16-4M${cx - 8} ${cy - 2}l16 4" stroke="#5b3a21" stroke-width="3.4" stroke-linecap="round"/><path class="fire" d="M${cx} ${cy - 21}q9 10 6 17-6 5-12 0-3-7 6-17z" fill="#ff8a2a"/><path class="fire" d="M${cx} ${cy - 13}q5 6 3 11-3 2-6 0-2-5 3-11z" fill="#ffe08a"/>`; };
+
+function camp(k) {
+  const tent = (x, y, w, h) => hip(x, y, 0, w, w, h, k.sh) + poly([P(x - 5, y + w / 2, 0), P(x + 5, y + w / 2, 0), P(x, y + w / 4, h / 2)], '#1a1320');
+  return box(-24, -22, 0, 12, 12, 9, WOOD) + tent(8, -28, 34, 36) + tent(-30, 12, 30, 30) + flag(-2, -2, 0, 62, k.color, 1.3) + fire(18, 20) + tent(38, 6, 24, 24) + box(8, 44, 0, 9, 9, 7, WOOD);
+}
+function palisade(k) {
+  const s = 44, stakes = [];
+  for (let i = -s; i <= s; i += 7.4) { stakes.push([i, -s], [-s, i], [s, i]); if (Math.abs(i) > 11) stakes.push([i, s]); }
+  const st = ([x, y]) => box(x, y, 0, 6, 6, 23, WOOD) + hip(x, y, 23, 6, 6, 7, WOOD);
+  const back = stakes.filter(p => p[0] === -s || p[1] === -s).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(st).join('');
+  const front = stakes.filter(p => !(p[0] === -s || p[1] === -s)).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(st).join('');
+  const hall = box(-8, -4, 0, 44, 30, 20, WOOD) + win(-18, 11, 7, 'l') + win(2, 11, 7, 'l') + hip(-8, -4, 20, 52, 38, 28, k.sh);
+  const tower = box(26, -24, 0, 17, 17, 50, WOOD) + win(34.5, -24, 32, 'r', 6, 9) + box(26, -24, 50, 24, 24, 5, WOOD) + hip(26, -24, 55, 25, 25, 20, k.sh) + flag(26, -24, 74, 24, k.color);
+  return back + tower + hall + front + box(-13, s, 0, 8, 8, 34, WOOD) + box(13, s, 0, 8, 8, 34, WOOD) + box(0, s, 30, 36, 7, 5, WOOD);
+}
+function fort(k) {
+  const s = 46, len = 2 * s - 20, wl = (x, y, w, d) => box(x, y, 0, w, d, 25, STONE) + crenels(x, y, 25, w - 4, d - 2, STONE, 11);
+  const tw = (x, y) => box(x, y, 0, 24, 24, 42, STONE) + box(x, y, 42, 28, 28, 5, k.sh) + crenels(x, y, 47, 24, 24, STONE);
+  return tw(-s, -s) + wl(0, -s, len, 9) + wl(-s, 0, 9, len) + tw(s, -s) + tw(-s, s)
+    + box(0, 0, 0, 42, 42, 58, STONE) + win(-9, 21, 34, 'l') + win(9, 21, 34, 'l') + win(21, 0, 34, 'r') + box(0, 0, 58, 48, 48, 5, k.sh) + crenels(0, 0, 63, 44, 44, STONE, 9) + flag(0, 0, 64, 40, k.color, 1.4)
+    + wl(0, s, len, 9) + gate(0, s + 4.5, 0, 22, 23) + wl(s, 0, 9, len) + tw(s, s);
+}
+function castle(k) {
+  const s = 50, len = 2 * s - 22, wl = (x, y, w, d) => box(x, y, 0, w, d, 32, STONE) + crenels(x, y, 32, w - 4, d - 2, STONE, 11);
+  const tw = (x, y, h = 58) => round(x, y, 0, 13, h, k.id + 's') + slit(x + 5, y + 5, h - 20, 0) + cone(x, y, h, 17, 38, k.id + 'c');
+  return tw(-s, -s) + wl(0, -s, len, 9) + wl(-s, 0, 9, len) + tw(s, -s) + tw(-s, s)
+    + box(0, 0, 0, 52, 52, 60, STONE) + win(-13, 26, 40, 'l') + win(13, 26, 40, 'l') + win(26, -11, 40, 'r') + win(26, 11, 40, 'r') + crenels(0, 0, 60, 50, 50, STONE, 9)
+    + round(0, 0, 60, 19, 42, k.id + 's') + slit(8, 8, 90, 0) + cone(0, 0, 102, 25, 54, k.id + 'c') + flag(0, 0, 154, 28, k.color, 1.2)
+    + wl(0, s, len, 9) + gate(0, s + 4.5, 0, 26, 30) + wl(s, 0, 9, len) + tw(s, s);
+}
+function citadel(k) {
+  const s = 56, len = 2 * s - 24, gold = ['#fde68a', '#e0ae2b', '#9a6d12'];
+  const wl = (x, y, w, d) => box(x, y, 10, w, d, 34, PALE) + box(x, y, 44, w, d + 1, 3, gold) + crenels(x, y, 47, w - 4, d - 2, PALE, 11);
+  const tw = (x, y, h, r = 14) => round(x, y, 10, r, h, k.id + 's') + slit(x + 5, y + 5, h - 12, 0) + slit(x + 5, y + 5, h - 34, 0) + cone(x, y, 10 + h, r + 4.5, 50, k.id + 'c') + flag(x, y, 58 + h, 15, gold[0], .75);
+  return `<ellipse cx="0" cy="-70" rx="120" ry="128" fill="url(#${k.id}a)"/>` + box(0, 0, 0, 142, 142, 10, STONE)
+    + tw(-s, -s, 82) + wl(0, -s, len, 10) + wl(-s, 0, 10, len) + tw(s, -s, 72) + tw(-s, s, 72)
+    + box(0, 0, 10, 66, 66, 56, PALE) + win(-18, 33, 38, 'l', 5, 11) + win(0, 33, 38, 'l', 5, 11) + win(18, 33, 38, 'l', 5, 11) + win(33, -16, 38, 'r', 5, 11) + win(33, 16, 38, 'r', 5, 11) + box(0, 0, 66, 70, 70, 4, gold) + crenels(0, 0, 70, 64, 64, PALE, 9)
+    + tw(-22, -22, 104, 9) + tw(23, -23, 92, 9) + tw(-23, 23, 92, 9)
+    + round(0, 0, 70, 19, 74, k.id + 's') + slit(8, 8, 128, 0) + slit(8, 8, 104, 0) + cone(0, 0, 144, 25, 70, k.id + 'c')
+    + `<path class="twinkle" d="M0 -238l9 14-9 17-9-17z" fill="#fff3c4" stroke="${k.color}" stroke-width="2"/>`
+    + wl(0, s, len, 10) + gate(0, s + 5, 10, 28, 33) + wl(s, 0, 10, len) + tw(s, s, 62);
+}
+const DRAW = [camp, palisade, fort, castle, citadel];
+function defs(k) {
+  return `<defs><linearGradient id="${k.id}s"><stop offset="0" stop-color="#eef1f7"/><stop offset=".45" stop-color="#b4bccd"/><stop offset="1" stop-color="#626c86"/></linearGradient>
+  <linearGradient id="${k.id}c"><stop offset="0" stop-color="${k.sh[0]}"/><stop offset=".5" stop-color="${k.color}"/><stop offset="1" stop-color="${mix(k.color, '#000000', .5)}"/></linearGradient>
+  <radialGradient id="${k.id}a"><stop offset="0" stop-color="${k.sh[0]}" stop-opacity=".5"/><stop offset="1" stop-color="${k.color}" stop-opacity="0"/></radialGradient></defs>`;
+}
+const kit = (color, id) => ({ color, id, sh: shades(color) });
+
+/* ---- Terreno ---- */
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function coast(cx, cy, rx, ry, seed) {
+  const r = rng(seed), n = 22, pts = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = .93 + r() * .12, sq = 1 / Math.pow(Math.pow(Math.abs(Math.cos(a)), 3) + Math.pow(Math.abs(Math.sin(a)), 3), 1 / 3); pts.push([cx + Math.cos(a) * rx * k * sq, cy + Math.sin(a) * ry * k * sq]); }
+  const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = m(pts[n - 1], pts[0]);
+  return `M${s}` + pts.map((p, i) => `Q${p} ${m(p, pts[(i + 1) % n])}`).join('') + 'Z';
+}
+const pine = (x, y, s, i) => `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${s.toFixed(2)})"><ellipse rx="11" ry="5" fill="#06201c" opacity=".45"/><path d="M-2 0v-6h4v6z" fill="#5a3d26"/><path d="M0-36L-11-5Q0 1 11-5z" fill="${['#1f6b52', '#26785a', '#1a5c4b'][i % 3]}"/><path d="M0-36L0-2Q7-1 11-5z" fill="#0d3b33" opacity=".5"/></g>`;
+function terrain(L, slots) {
+  const { w, h, c } = L, r = rng(L === WIDE ? 77 : 41), rx = w * .445, ry = h * (L === WIDE ? .37 : .43), land = coast(c[0], c[1] + 10, rx, ry, 9);
+  const roads = slots.map(([x, y]) => `M${c[0]} ${c[1] + 8}Q${(c[0] + x) / 2 + (y - c[1]) * .18} ${(c[1] + y) / 2 - (x - c[0]) * .08} ${x} ${y + 12}`).join('');
+  let trees = [];
+  for (let i = 0; i < 900 && trees.length < (L === WIDE ? 95 : 70); i++) {
+    const x = c[0] + (r() * 2 - 1) * rx * .94, y = c[1] + 10 + (r() * 2 - 1) * ry * .92, u = Math.abs((x - c[0]) / rx), v = Math.abs((y - c[1] - 10) / ry);
+    if (u ** 3 + v ** 3 > .7) continue;
+    if ([...slots, [c[0], c[1]]].some(([a, b]) => Math.hypot((x - a) / 112, (y - b - 8) / 70) < L.s)) continue;
+    if (slots.some(([a, b]) => { const t = Math.max(0, Math.min(1, ((x - c[0]) * (a - c[0]) + (y - c[1]) * (b - c[1])) / ((a - c[0]) ** 2 + (b - c[1]) ** 2))); return Math.hypot(x - c[0] - t * (a - c[0]), y - c[1] - t * (b - c[1])) < 36; })) continue;
+    trees.push([x, y, .7 + r() * .55]);
+  }
+  trees.sort((a, b) => a[1] - b[1]);
+  let waves = ''; for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h; waves += `M${x.toFixed(0)} ${y.toFixed(0)}q7-5 14 0t14 0`; }
+  return `<defs><radialGradient id="sea" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#1c6f8c"/><stop offset=".55" stop-color="#123f66"/><stop offset="1" stop-color="#0a1c3a"/></radialGradient>
+    <linearGradient id="grass" x2=".5" y2="1"><stop offset="0" stop-color="#5fa274"/><stop offset=".55" stop-color="#3a7d62"/><stop offset="1" stop-color="#255c55"/></linearGradient>
+    <linearGradient id="cliff" y2="1" x2="0"><stop offset="0" stop-color="#8a6f58"/><stop offset="1" stop-color="#3b3140"/></linearGradient>
+    <radialGradient id="vig" r=".72"><stop offset=".6" stop-color="#0b1220" stop-opacity="0"/><stop offset="1" stop-color="#0b1220" stop-opacity=".75"/></radialGradient></defs>
+    <rect width="${w}" height="${h}" fill="url(#sea)"/><path d="${waves}" fill="none" stroke="#8fd6e8" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
+    <path d="${land}" transform="translate(0 26)" fill="none" stroke="#a9ecf0" stroke-opacity=".28" stroke-width="22"/><path d="${land}" transform="translate(0 26)" fill="url(#cliff)"/><path d="${land}" transform="translate(0 13)" fill="url(#cliff)"/>
+    <path d="${land}" fill="#dcc48e"/><path d="${land}" fill="url(#grass)" transform="translate(${c[0] * .028} ${(c[1] + 10) * .028}) scale(.972)"/>
+    <path d="${roads}" fill="none" stroke="#6d5b3f" stroke-opacity=".5" stroke-width="17" stroke-linecap="round"/><path d="${roads}" fill="none" stroke="#dcc698" stroke-width="11" stroke-linecap="round"/>
+    ${trees.map((t, i) => pine(...t, i)).join('')}
+    <g transform="translate(${c[0]} ${c[1]})"><title>Marco da temporada</title><ellipse cy="8" rx="50" ry="27" fill="#dcc698"/>${box(0, 0, 0, 44, 44, 7, STONE)}${box(0, 0, 7, 30, 30, 7, STONE)}<ellipse cy="-46" rx="34" ry="42" fill="#7dd3fc" opacity=".18"/><path class="twinkle" d="M0-82l13 24-13 40-13-40z" fill="#bdeeff"/><path d="M0-82l13 24-13 40z" fill="#4aa8dc" opacity=".75"/></g>`;
+}
+const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#dbe9ff" opacity=".13"><ellipse rx="74" ry="19"/><ellipse cx="-26" cy="-13" rx="34" ry="19"/><ellipse cx="20" cy="-18" rx="40" ry="24"/></g>`;
+
+/* ---- Tela ---- */
+function castleSvg(c, i, [x, y], s, first) {
+  const lv = levelOf(c), k = kit(c.color, 'k' + i);
+  return `<g transform="translate(${x} ${y}) scale(${s})"><g class="castle${i === sel ? ' sel' : ''}" data-i="${i}" role="button" tabindex="0" aria-pressed="${i === sel}" aria-label="${c.name}: ${LEVELS[lv].name}, ${fmt(c.xp)} XP${first ? ', primeiro lugar' : ''}">
+    ${defs(k)}<ellipse cy="6" rx="96" ry="54" fill="#0a2622" opacity=".16"/><ellipse class="halo" cy="4" rx="106" ry="60" fill="${c.color}" fill-opacity=".25" stroke="${k.sh[0]}" stroke-width="2.5"/>
+    <g class="body">${DRAW[lv](k)}</g><circle class="burst" cy="-40" r="84" fill="none" stroke="#fde68a" stroke-width="9"/>
+</g></g>`;
+}
+/* camada própria, depois de todos os castelos: nenhuma torre cobre um nome */
+function plateSvg(c, i, [x, y], s, first) {
+  const w = Math.max(116, c.name.length * 9.6 + 30), k = shades(c.color);
+  const crown = first ? `<path transform="translate(${w / 2 - 2} -12) rotate(14)" d="M-14 3l-2-15 7 6 6-11 6 11 7-6-2 15z" fill="#fbbf24" stroke="#5c3f06" stroke-width="1.6" stroke-linejoin="round"/>` : '';
+  return `<g class="plate" data-i="${i}" aria-hidden="true" transform="translate(${x} ${y + 76 * s}) scale(${s > .9 ? 1 : .95})"><rect x="${-w / 2}" y="-15" width="${w}" height="39" rx="9" fill="#0b1220" fill-opacity=".93" stroke="${i === sel ? '#fbbf24' : k[0]}" stroke-width="${i === sel ? 2.4 : 1.5}"/><text text-anchor="middle" x="8" y="1.5" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="15.5" fill="#fff">${c.name}</text><text text-anchor="middle" x="8" y="17" font-family="system-ui,sans-serif" font-size="12.5" fill="#cbd5e1">${LEVELS[levelOf(c)].name}</text>
+    <g transform="translate(${-w / 2 - 3} 4)"><path d="M-16-20H16V3L0 20-16 3z" fill="${c.color}" stroke="#fde68a" stroke-width="2.2"/><g transform="translate(-10.5 -14.5) scale(.44)" fill="#fff">${EMBLEMS[c.e]}</g></g>${crown}</g>`;
+}
+const tall = matchMedia('(max-width:640px)');
+function draw(up) {
+  const L = tall.matches ? TALL : WIDE, slots = L.slots[count], rk = ranking(), first = rk[0].i;
+  const order = slots.map((_, i) => i).sort((a, b) => slots[a][1] - slots[b][1]);
+  const size = L.s * (count > 6 && L === WIDE ? .88 : 1);
+  const focus = document.activeElement?.closest?.('.castle')?.dataset.i;
+  map.innerHTML = `<svg viewBox="0 0 ${L.w} ${L.h}" role="group" aria-label="Mapa da temporada">${terrain(L, slots)}${order.map(i => castleSvg(CLANS[i], i, slots[i], size, i === first)).join('')}${order.map(i => plateSvg(CLANS[i], i, slots[i], size, i === first)).join('')}
+    <g class="drift" pointer-events="none">${cloud(L.w * .12, L.h * .1, 1.1)}${cloud(L.w * .7, L.h * .07, .9)}${cloud(L.w * .5, L.h * .95, 1.2)}</g><rect width="${L.w}" height="${L.h}" fill="url(#vig)" pointer-events="none"/></svg>`;
+  if (up != null) map.querySelector(`[data-i="${up}"]`).classList.add('up');
+  if (focus != null) map.querySelector(`[data-i="${focus}"]`)?.focus();
+  const c = CLANS[sel], lv = levelOf(c), next = LEVELS[lv + 1], a = avg(c), pct = next ? (a - LEVELS[lv].min) / (next.min - LEVELS[lv].min) * 100 : 100;
+  detail.innerHTML = `<h2>${c.name}</h2><dl><dt>Construção</dt><dd>${LEVELS[lv].name} (nível ${lv + 1} de 5)</dd><dt>Posição</dt><dd>${rk.findIndex(r => r.i === sel) + 1}º</dd><dt>Líder da semana</dt><dd>${c.leader ?? 'Sem líder'}</dd><dt>Membros</dt><dd>${c.members}</dd><dt>XP total</dt><dd>${fmt(c.xp)}</dd><dt>Média por membro</dt><dd>${fmt(a)}</dd></dl>
+    <div class="meter"><i style="width:${pct}%;background:${c.color}"></i></div><p>${next ? `Faltam ${fmt(next.min * c.members - c.xp)} XP do clã para virar ${next.name}.` : 'Nível máximo alcançado.'}</p>
+    <button class="primary" id="give">Simular entrega aprovada (+${fmt(gain(c))} XP)</button>`;
+  give.onclick = () => award(sel);
+  rank.innerHTML = rk.map(({ c, i }, p) => `<li><button data-r="${i}" aria-pressed="${i === sel}"><span>${p + 1}º</span><span class="dot" style="background:${c.color}"></span><span class="name">${c.name}<small>${LEVELS[levelOf(c)].name}</small></span><span>${fmt(c.xp)}</span></button></li>`).join('');
+  document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === count));
+}
+const gain = c => 100 * c.members;
+let timer;
+function award(i) {
+  const c = CLANS[i], before = levelOf(c), g = gain(c); c.xp += g;
+  const lv = levelOf(c), up = lv > before;
+  draw(up ? i : null); give.focus({ preventScroll: true });
+  live.textContent = up ? `${c.name} subiu para ${LEVELS[lv].name}!` : `${c.name} ganhou ${fmt(g)} XP`;
+  live.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => live.classList.remove('on'), 2600);
+}
+const [map, detail, rank, live] = ['map', 'detail', 'rank', 'live'].map(id => document.getElementById(id));
+const pick = i => { sel = i; draw(); };
+map.onclick = e => { const g = e.target.closest('.castle,.plate'); if (g) pick(+g.dataset.i); };
+map.onkeydown = e => { const g = e.target.closest('.castle'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+g.dataset.i); } };
+rank.onclick = e => { const b = e.target.closest('[data-r]'); if (b) { pick(+b.dataset.r); rank.querySelector(`[data-r="${sel}"]`).focus(); } };
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { count = +b.dataset.n; if (sel >= count) sel = 0; draw(); });
+tall.onchange = () => draw();
+levels.innerHTML = LEVELS.map((l, i) => { const k = kit('#3B82F6', 'g' + i); return `<figure><svg viewBox="-130 -250 260 330" aria-hidden="true">${defs(k)}<ellipse cy="6" rx="104" ry="58" fill="#3a7d62"/>${DRAW[i](k)}</svg><figcaption><b>${l.name}</b><small>${i ? `a partir de ${fmt(l.min)} XP por membro` : 'início da temporada'}</small></figcaption></figure>`; }).join('');
+draw();
+</script>
+</body>
+</html>
