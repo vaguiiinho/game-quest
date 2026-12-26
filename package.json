@@ -18,9 +18,16 @@
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write \"api/{src,test,prisma}/**/*.ts\" \"web/{app,features,lib,components}/**/*.{ts,tsx}\""
   },
-  "devDependencies": {},
   "allowScripts": {
     "@prisma/engines": true,
     "prisma": true
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "prisma": {
+      "mysql2": "^3.27.0"
+    }
   }
 }
