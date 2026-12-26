@@ -32,3 +32,10 @@ export function darken(hex: string, amount: number): string {
   const f = 1 - amount;
   return `#${rgb.map((v) => Math.round(v * f).toString(16).padStart(2, '0')).join('')}`;
 }
+
+/** Clareia misturando com branco (`amount` 0..1). */
+export function lighten(hex: string, amount: number): string {
+  const rgb = parseHex(hex);
+  if (!rgb) return hex;
+  return `#${rgb.map((v) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, '0')).join('')}`;
+}

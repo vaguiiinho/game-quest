@@ -1,6 +1,6 @@
 'use client';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RpgAvatar } from '@/features/avatar/RpgAvatar';
 import { DEFAULT_AVATAR } from '@/features/avatar/catalog';
 import type { CSSProperties } from 'react';
@@ -8,8 +8,9 @@ import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { formatXp } from '@/lib/format';
 import { DURATION, EASE_OUT, SPRING } from '@/lib/motion';
 import type { Leaderboard } from '@/lib/api/types';
-import { boardReducer, initBoard, type LeaderboardUpdate, type Move } from './leaderboard-state';
+import type { Move } from './leaderboard-state';
 import { useSeasonEvent, useSocketState } from './SocketProvider';
+import { useLiveBoard } from './useLiveBoard';
 
 type XpAwarded = { seasonId: string; amount: number; memberId: string | null; userId: string | null; clanId: string };
 
@@ -71,29 +72,16 @@ export function LiveLeaderboard({ seasonId, initial, myClanId, myMemberId, myUse
   const reduce = useReducedMotion() ?? false;
   const { connected } = useSocketState();
   const [tab, setTab] = useState<'clans' | 'members'>('clans');
-  const [board, dispatch] = useReducer(boardReducer, initial, initBoard);
-  // Dados novos do servidor (router.refresh, reconexão) substituem o estado acumulado pelos eventos.
-  if (board.source !== initial) dispatch({ type: 'reset', source: initial });
-  const { clans, members, moves } = board;
+  const { clans, members, moves } = useLiveBoard(seasonId, initial);
   const [award, setAward] = useState<{ id: number; amount: number; target: string } | null>(null);
   const seq = useRef(0);
   const maxClanXp = Math.max(1, ...clans.map((c) => c.totalXp));
-
-  useEffect(() => {
-    if (Object.keys(moves).length === 0) return;
-    const timer = setTimeout(() => dispatch({ type: 'clear-moves' }), 2000);
-    return () => clearTimeout(timer);
-  }, [moves]);
 
   useEffect(() => {
     if (!award) return;
     const timer = setTimeout(() => setAward(null), reduce ? 2000 : 1000);
     return () => clearTimeout(timer);
   }, [award, reduce]);
-
-  useSeasonEvent<LeaderboardUpdate>('leaderboard:updated', (update) => {
-    if (update.seasonId === seasonId) dispatch({ type: 'update', update });
-  });
 
   useSeasonEvent<XpAwarded>('xp:awarded', (p) => {
     if (p.seasonId !== seasonId) return;

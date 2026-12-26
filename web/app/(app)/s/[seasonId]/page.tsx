@@ -19,6 +19,7 @@ import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { Alert } from '@/components/ui-rpg/Field';
 import { RankBadge } from '@/components/ui-rpg/RankBadge';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
+import { btnRpg } from '@/components/ui-rpg/styles';
 import { getLeaderboard, getMe, getProgress, getSeason, listMembers, listQuests } from '@/lib/api/reads';
 import { orNull } from '@/lib/api/safe';
 import { requirePlayerArea } from '@/lib/guards';
@@ -161,6 +162,7 @@ export default async function SeasonHudPage({ params }: Params) {
           <p><Link href={`/s/${seasonId}/ledger`} className="text-sm text-indigo-400 hover:underline">Ver extrato de XP</Link></p>
         </div>
         <aside aria-label="Ranking ao vivo" className="space-y-3">
+          <Link href={`/s/${seasonId}/map`} className={`${btnRpg} w-full`}>Ver mapa dos clãs</Link>
           {isLeader && p?.tokenAvailable ? <RecognitionTokenDialog seasonId={seasonId} colleagues={colleagues} tokenXp={season.rules.recognitionTokenXp} /> : null}
           <details open className="group">
             <summary className="mb-2 min-h-10 cursor-pointer font-display text-sm font-bold uppercase tracking-widest text-slate-300 lg:hidden">Ranking ao vivo</summary>

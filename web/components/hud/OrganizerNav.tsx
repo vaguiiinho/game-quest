@@ -8,12 +8,13 @@ const STEPS: { status: SeasonStatus; label: string }[] = [
   { status: 'CLOSED', label: 'Encerrada' },
 ];
 
-export function OrganizerSeasonHeader({ id, name, status, current }: { id: string; name: string; status: SeasonStatus; current: 'overview' | 'quests' | 'arbitration' | 'ledger' }) {
+export function OrganizerSeasonHeader({ id, name, status, current }: { id: string; name: string; status: SeasonStatus; current: 'overview' | 'quests' | 'arbitration' | 'ledger' | 'map' }) {
   const tabs = [
     { key: 'overview', href: `/organizer/seasons/${id}`, label: 'Temporada' },
     { key: 'quests', href: `/organizer/seasons/${id}/quests`, label: 'Missões' },
     { key: 'arbitration', href: `/organizer/seasons/${id}/arbitration`, label: 'Arbitragem' },
     { key: 'ledger', href: `/organizer/seasons/${id}/ledger`, label: 'Extrato' },
+    { key: 'map', href: `/organizer/seasons/${id}/map`, label: 'Mapa' },
   ] as const;
   return (
     <header className="mb-2 space-y-4">
