@@ -6,7 +6,7 @@ import { Alert, Field } from '@/components/ui-rpg/Field';
 import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui-rpg/styles';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 export function SeasonLifecycleButtons({ seasonId, seasonName, status, canActivate, missing = [], clanNames = {} }: { seasonId: string; seasonName: string; status: SeasonStatus; canActivate: boolean; missing?: string[]; clanNames?: Record<string, string> }) {
   const [mode, setMode] = useState<'activate' | 'close' | null>(null);

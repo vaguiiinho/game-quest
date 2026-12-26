@@ -6,7 +6,7 @@ import { Alert, Field } from '@/components/ui-rpg/Field';
 import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnGhost, btnPrimary, btnRpg, inputCls } from '@/components/ui-rpg/styles';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 type QuestInit = { questId: string; scope: QuestScope; title: string; description: string; baseXp: number; deadline: string; allowLate: boolean; requiresEvidence: boolean; maxBonusPercent?: number | null; maxBonusXp?: number | null };
 const toLocal = (iso?: string) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
@@ -29,7 +29,7 @@ export function QuestFormDialog({ seasonId, quest }: { seasonId: string; quest?:
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const sfx = quest?.questId ?? 'new';
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
     run(() => saveQuestAction({ ...v, seasonId, questId: quest?.questId, deadline: v.deadline ? new Date(v.deadline).toISOString() : '' }), () => {
       toast(quest ? 'Missão atualizada' : 'Missão criada', 'success');

@@ -1,11 +1,11 @@
 'use client';
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useRef, useState, type ReactNode } from 'react';
 
 type Toast = { id: number; text: string; tone: 'success' | 'error' | 'info' };
 const ToastContext = createContext<(text: string, tone?: Toast['tone']) => void>(() => {});
 
 export function useToast() {
-  return useContext(ToastContext);
+  return use(ToastContext);
 }
 
 /** Toasts empilhados: role=status (sucesso/info) e role=alert (erro); permanecem 7s, pausam no hover/foco. */
@@ -20,6 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((l) => l.filter((t) => t.id !== id));
   }, []);
   const arm = useCallback((id: number) => {
+    clearTimeout(timers.current.get(id));
     timers.current.set(id, setTimeout(() => remove(id), 7000));
   }, [remove]);
   const push = useCallback(
@@ -33,7 +34,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const tones = { success: 'border-emerald-400', error: 'border-rose-500', info: 'border-indigo-400' } as const;
 
   return (
-    <ToastContext.Provider value={push}>
+    <ToastContext value={push}>
       {children}
       <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         {items.map((t) => (
@@ -53,6 +54,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           </div>
         ))}
       </div>
-    </ToastContext.Provider>
+    </ToastContext>
   );
 }

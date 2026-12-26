@@ -91,6 +91,7 @@ export function composeDemoSandboxSeeder(ports: DemoSandboxPorts): SeedDemoSandb
       clans,
       members,
       new NoopSeasonJobScheduler(),
+      uow,
       clock,
     ),
     createQuest: new CreateQuestUseCase(quests, lookup, clock),

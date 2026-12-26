@@ -68,7 +68,7 @@ export function SubmissionForm({ seasonId, questId, requiresEvidence }: Props) {
     if (inputRef.current) inputRef.current.value = '';
   }
 
-  function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.SubmitEvent) {
     e.preventDefault();
     setFormError(null);
     const keys = items.filter((i) => i.status === 'done' && i.objectKey).map((i) => i.objectKey!);

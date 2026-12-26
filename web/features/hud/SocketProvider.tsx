@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 
 /** Subconjunto do Socket do socket.io-client usado pela UI (facilita fakes nos testes). */
@@ -32,24 +32,20 @@ export function SocketProvider({ seasonId, children }: { seasonId: string; child
       socket.disconnect();
     };
   }, [seasonId]);
-  const value = useMemo(() => state, [state]);
-  return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
+  return <SocketContext value={state}>{children}</SocketContext>;
 }
 
 export function useSocketState(): SocketState {
-  return useContext(SocketContext);
+  return use(SocketContext);
 }
 
-/** Assina um evento Socket.IO do contexto da temporada; handler sempre atualizado via ref. */
+/** Assina um evento Socket.IO do contexto da temporada; o handler enxerga sempre o último render. */
 export function useSeasonEvent<T>(event: string, handler: (payload: T) => void): void {
-  const { socket } = useContext(SocketContext);
-  const ref = useRef(handler);
-  useEffect(() => {
-    ref.current = handler;
-  });
+  const { socket } = use(SocketContext);
+  const onEvent = useEffectEvent((payload: unknown) => handler(payload as T));
   useEffect(() => {
     if (!socket) return;
-    const fn = (p: unknown) => ref.current(p as T);
+    const fn = (payload: unknown) => onEvent(payload);
     socket.on(event, fn);
     return () => {
       socket.off(event, fn);

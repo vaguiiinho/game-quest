@@ -7,7 +7,7 @@ import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnGhost, btnPrimary, btnRpg, inputCls } from '@/components/ui-rpg/styles';
 import { CrestUploadField, type CrestValue } from './CrestUploadField';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 type Props = {
   seasonId: string;
@@ -29,7 +29,7 @@ export function ClanFormDialog({ seasonId, clan, disabled, demo }: Props) {
   const { run, pending, errors, formError, errorCode } = useRunAction();
   const toast = useToast();
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
     run(
       () => saveClanAction({ seasonId, clanId: clan?.clanId, name, colorHex: color, ...(crest.key !== undefined ? { crestKey: crest.key } : {}) }),

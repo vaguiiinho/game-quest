@@ -1,11 +1,11 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { adjustXpAction } from '@/lib/actions/gameplay';
 import { Alert, Field } from '@/components/ui-rpg/Field';
 import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnGhost, btnPrimary, btnRpg, inputCls } from '@/components/ui-rpg/styles';
-import type { FieldErrors } from '@/lib/schemas';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 type Props = { seasonId: string; members: { id: string; name: string }[]; clans: { id: string; name: string }[] };
 
@@ -15,27 +15,22 @@ export function AdjustXpDialog({ seasonId, members, clans }: Props) {
   const [targetId, setTargetId] = useState('');
   const [delta, setDelta] = useState('');
   const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { run, pending, errors, formError } = useRunAction();
   const toast = useToast();
   const options = target === 'MEMBER' ? members : clans;
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
-    setErrors({});
-    setFormError(null);
-    start(async () => {
-      const res = await adjustXpAction({ seasonId, target, targetId, delta, reason });
-      if (res.ok) {
-        const n = res.data?.appliedAmount ?? 0;
+    run(
+      () => adjustXpAction({ seasonId, target, targetId, delta, reason }),
+      (data) => {
+        const n = data?.appliedAmount ?? 0;
         toast(`Ajuste aplicado: ${n > 0 ? '+' : ''}${n} XP`, 'success');
         setOpen(false);
         setDelta('');
         setReason('');
-      } else if (res.fieldErrors) setErrors(res.fieldErrors);
-      else setFormError(res.message ?? null);
-    });
+      },
+    );
   }
 
   return (

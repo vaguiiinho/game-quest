@@ -18,6 +18,9 @@ export class InMemorySeasonRepository implements SeasonRepository {
   findById(id: UniqueEntityId): Promise<Season | null> {
     return Promise.resolve(this.items.get(id.value) ?? null);
   }
+  findByIdForUpdate(id: UniqueEntityId): Promise<Season | null> {
+    return this.findById(id);
+  }
   findManyByIds(ids: UniqueEntityId[]): Promise<Season[]> {
     return Promise.resolve(ids.flatMap((id) => this.items.get(id.value) ?? []));
   }

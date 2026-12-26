@@ -126,6 +126,39 @@ maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
     await expect(prisma.$executeRawUnsafe(`DELETE FROM xp_ledger_entries`)).rejects.toThrow();
   });
 
+  it('an edit racing with the closing of a season never reopens it', async () => {
+    const created = await g
+      .http()
+      .post('/api/seasons')
+      .set(...g.auth('org'))
+      .send({
+        name: 'Temporada em corrida',
+        startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+        endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      })
+      .expect(201);
+    const seasonId = (created.body as { seasonId: string }).seasonId;
+    const patch = async (): Promise<number> =>
+      (
+        await g
+          .http()
+          .patch(`/api/seasons/${seasonId}`)
+          .set(...g.auth('org'))
+          .send({ name: 'Nome novo' })
+      ).status;
+    let edit: Promise<number> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE seasons SET status = 'CLOSED', closed_at = now() WHERE id = '${seasonId}'`,
+      );
+      edit = patch(); // le a temporada antes do commit do encerramento
+      await new Promise((r) => setTimeout(r, 500));
+    });
+    expect(await edit).toBe(409);
+    const [row] = await sql(`SELECT status, name FROM seasons WHERE id = '${seasonId}'`);
+    expect(row).toMatchObject({ status: 'CLOSED', name: 'Temporada em corrida' });
+  });
+
   it('concurrent double approval of one submission: exactly one wins and XP is credited once', async () => {
     const quest = await g.newQuest({ baseXp: 70 });
     const submission = await g.submit('bia', quest);

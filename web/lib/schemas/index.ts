@@ -10,16 +10,18 @@ const optionalInt = (min = 0, max = Number.MAX_SAFE_INTEGER) =>
 const id = (label = 'Identificador') => z.string().min(1, `${label} obrigatório`);
 const isoDate = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Data inválida');
 
+const email = z.string().trim().min(1, 'Informe o e-mail').max(254, 'E-mail inválido').pipe(z.email('E-mail inválido'));
+
 export const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use o formato #RRGGBB');
 
 export const loginSchema = z.object({
-  email: z.string().trim().min(1, 'Informe o e-mail').email('E-mail inválido'),
+  email,
   password: z.string().min(1, 'Informe a senha'),
 });
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, 'Mínimo de 2 caracteres').max(80, 'Máximo de 80 caracteres'),
-  email: z.string().trim().min(1, 'Informe o e-mail').email('E-mail inválido').max(254),
+  email,
   password: z
     .string()
     .min(8, 'Mínimo de 8 caracteres')
@@ -158,7 +160,7 @@ export const changeRoleSchema = z.object({
 export const enrollSchema = z.object({
   seasonId: id('Temporada'),
   clanId: id('Clã'),
-  participantEmail: z.string().trim().min(1, 'Informe o e-mail').email('E-mail inválido'),
+  participantEmail: email,
 });
 
 export const assignLeaderSchema = z.object({ seasonId: id('Temporada'), clanId: id('Clã'), memberId: id('Membro') });

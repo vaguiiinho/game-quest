@@ -28,10 +28,7 @@ export class RolesGuard implements CanActivate {
         );
       }
     }
-    const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_KEY, targets);
     if (!roles || roles.length === 0) return true;
     if (!user || !roles.some((required) => roleSatisfies(user.role, required))) {
       throw new ForbiddenError('FORBIDDEN_ROLE', 'Your role cannot perform this action');

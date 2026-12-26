@@ -5,7 +5,7 @@ import { Alert, Field } from '@/components/ui-rpg/Field';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnPrimary, inputCls } from '@/components/ui-rpg/styles';
 import type { DemoParticipant } from '@/lib/demo-participants';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 type Props = {
   seasonId: string;
@@ -20,7 +20,7 @@ export function EnrollMemberForm({ seasonId, clans, disabled, demoCandidates }: 
   const [clanId, setClanId] = useState('');
   const { run, pending, errors, formError } = useRunAction();
   const toast = useToast();
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
     run(() => enrollMemberAction({ seasonId, clanId, participantEmail: email }), () => {
       toast('Membro inscrito', 'success');

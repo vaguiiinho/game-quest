@@ -6,7 +6,7 @@ import type { Season } from '@/lib/api/types';
 import { Alert, Field } from '@/components/ui-rpg/Field';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnPrimary, inputCls, panelCls } from '@/components/ui-rpg/styles';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 const toLocal = (iso?: string) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
 const toIso = (local: string) => (local ? new Date(local).toISOString() : '');
@@ -31,7 +31,7 @@ export function SeasonForm({ season }: { season?: Season }) {
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   const closed = season?.status === 'CLOSED';
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
     const input = { ...v, startsAt: toIso(v.startsAt), endsAt: toIso(v.endsAt) };
     if (season) run(() => updateSeasonAction(season.seasonId, input), () => toast('Temporada atualizada', 'success'));

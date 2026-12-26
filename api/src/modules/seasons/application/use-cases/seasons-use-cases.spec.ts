@@ -189,10 +189,11 @@ describe('CloseSeasonUseCase + GetSeasonResultsUseCase (R21)', () => {
         receivedCard: false,
       },
     ];
+    const callsBefore = f.uow.calls;
     const out = await f.closeSeason.execute({ actorId: s.organizer.id, seasonId: s.seasonId });
     expect(out.status).toBe('CLOSED');
     expect(f.scheduler.cancelled).toEqual([s.seasonId]);
-    expect(f.uow.calls).toBe(1);
+    expect(f.uow.calls - callsBefore).toBe(1);
 
     const results = await f.getResults.execute({ actorId: s.ana.id, seasonId: s.seasonId });
     expect(results.podium.map((p) => [p.position, p.name, p.totalXp])).toEqual([

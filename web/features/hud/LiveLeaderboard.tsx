@@ -1,6 +1,6 @@
 'use client';
 import { animate, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { RpgAvatar } from '@/features/avatar/RpgAvatar';
 import { DEFAULT_AVATAR } from '@/features/avatar/catalog';
 import type { CSSProperties } from 'react';
@@ -8,13 +8,9 @@ import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { formatXp } from '@/lib/format';
 import { DURATION, EASE_OUT, SPRING } from '@/lib/motion';
 import type { Leaderboard } from '@/lib/api/types';
+import { boardReducer, initBoard, type LeaderboardUpdate, type Move } from './leaderboard-state';
 import { useSeasonEvent, useSocketState } from './SocketProvider';
 
-type LeaderboardUpdate = {
-  seasonId: string;
-  clans: { clanId: string; totalXp: number }[];
-  members: { memberId: string; seasonXp: number }[];
-};
 type XpAwarded = { seasonId: string; amount: number; memberId: string | null; userId: string | null; clanId: string };
 
 type Props = {
@@ -35,21 +31,16 @@ function AnimatedXp({ value, reduce }: { value: number; reduce: boolean }) {
     }
     const controls = animate(from.current, value, {
       duration: 0.6,
-      onUpdate: (v) => setShown(Math.round(v)),
-      onComplete: () => {
-        from.current = value;
+      // guarda o valor exibido: se outro evento interromper, a próxima contagem parte dele
+      onUpdate: (v) => {
+        from.current = v;
+        setShown(Math.round(v));
       },
     });
     return () => controls.stop();
   }, [value, reduce]);
   return <span className="font-mono tabular-nums">{formatXp(reduce ? value : shown)}</span>;
 }
-
-function rankRows<T extends { position: number }>(rows: T[], xp: (r: T) => number): T[] {
-  return [...rows].sort((a, b) => xp(b) - xp(a) || a.position - b.position).map((r, i) => ({ ...r, position: i + 1 }));
-}
-
-type Move = 'up' | 'down';
 
 const TAGS: Record<number, { text: string; cls: string }> = {
   1: { text: 'TOP', cls: 'border-medal-gold text-medal-gold' },
@@ -76,69 +67,39 @@ function MoveArrow({ move }: { move?: Move }) {
   );
 }
 
-function diffMoves<T extends { position: number }>(before: T[], after: T[], key: (r: T) => string): Record<string, Move> {
-  const prev = new Map(before.map((r) => [key(r), r.position]));
-  const out: Record<string, Move> = {};
-  for (const r of after) {
-    const old = prev.get(key(r));
-    if (old != null && old !== r.position) out[key(r)] = r.position < old ? 'up' : 'down';
-  }
-  return out;
-}
-
 export function LiveLeaderboard({ seasonId, initial, myClanId, myMemberId, myUserId }: Props) {
   const reduce = useReducedMotion() ?? false;
   const { connected } = useSocketState();
   const [tab, setTab] = useState<'clans' | 'members'>('clans');
-  const [clans, setClans] = useState(initial.clans);
-  const [members, setMembers] = useState(initial.members);
-  const [moves, setMoves] = useState<Record<string, Move>>({});
-  const [delta, setDelta] = useState<{ id: number; amount: number } | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
+  const [board, dispatch] = useReducer(boardReducer, initial, initBoard);
+  // Dados novos do servidor (router.refresh, reconexão) substituem o estado acumulado pelos eventos.
+  if (board.source !== initial) dispatch({ type: 'reset', source: initial });
+  const { clans, members, moves } = board;
+  const [award, setAward] = useState<{ id: number; amount: number; target: string } | null>(null);
   const seq = useRef(0);
   const maxClanXp = Math.max(1, ...clans.map((c) => c.totalXp));
 
-  function showMoves(next: Record<string, Move>) {
-    if (Object.keys(next).length === 0) return;
-    setMoves((m) => ({ ...m, ...next }));
-    setTimeout(
-      () =>
-        setMoves((m) => {
-          const copy = { ...m };
-          for (const k of Object.keys(next)) delete copy[k];
-          return copy;
-        }),
-      2000,
-    );
-  }
+  useEffect(() => {
+    if (Object.keys(moves).length === 0) return;
+    const timer = setTimeout(() => dispatch({ type: 'clear-moves' }), 2000);
+    return () => clearTimeout(timer);
+  }, [moves]);
 
-  useSeasonEvent<LeaderboardUpdate>('leaderboard:updated', (p) => {
-    if (p.seasonId !== seasonId) return;
-    if (p.clans.length) {
-      const byId = new Map(p.clans.map((c) => [c.clanId, c.totalXp]));
-      const next = rankRows(clans.map((c) => (byId.has(c.clanId) ? { ...c, totalXp: byId.get(c.clanId)! } : c)), (c) => c.totalXp);
-      showMoves(diffMoves(clans, next, (c) => c.clanId));
-      setClans(next);
-    }
-    if (p.members.length) {
-      const byId = new Map(p.members.map((m) => [m.memberId, m.seasonXp]));
-      const next = rankRows(members.map((m) => (byId.has(m.memberId) ? { ...m, seasonXp: byId.get(m.memberId)! } : m)), (m) => m.seasonXp);
-      showMoves(diffMoves(members, next, (m) => m.memberId));
-      setMembers(next);
-    }
+  useEffect(() => {
+    if (!award) return;
+    const timer = setTimeout(() => setAward(null), reduce ? 2000 : 1000);
+    return () => clearTimeout(timer);
+  }, [award, reduce]);
+
+  useSeasonEvent<LeaderboardUpdate>('leaderboard:updated', (update) => {
+    if (update.seasonId === seasonId) dispatch({ type: 'update', update });
   });
 
   useSeasonEvent<XpAwarded>('xp:awarded', (p) => {
     if (p.seasonId !== seasonId) return;
     const mine = (myMemberId && p.memberId === myMemberId) || (myUserId && p.userId === myUserId) || (p.memberId == null && p.clanId === myClanId);
     if (!mine) return;
-    const id = ++seq.current;
-    setDelta({ id, amount: p.amount });
-    setFlash(p.memberId ?? p.clanId);
-    setTimeout(() => {
-      setDelta((d) => (d?.id === id ? null : d));
-      setFlash(null);
-    }, reduce ? 2000 : 1000);
+    setAward({ id: ++seq.current, amount: p.amount, target: p.memberId ?? p.clanId });
   });
 
   const spring = reduce ? { duration: 0 } : SPRING;
@@ -167,10 +128,10 @@ export function LiveLeaderboard({ seasonId, initial, myClanId, myMemberId, myUse
         </span>
       </div>
 
-      {delta ? (
+      {award ? (
         <p aria-live="polite" className="mb-2 text-right font-mono text-sm text-gold-300">
-          {delta.amount >= 0 ? '+' : ''}
-          {delta.amount} XP
+          {award.amount >= 0 ? '+' : ''}
+          {award.amount} XP
         </p>
       ) : null}
 
@@ -190,7 +151,7 @@ export function LiveLeaderboard({ seasonId, initial, myClanId, myMemberId, myUse
                     style={{ '--clan': c.colorHex } as CSSProperties}
                     className={`flex min-h-16 items-center gap-3 rounded-md border-2 border-[var(--clan)]/70 bg-[var(--clan)]/10 px-3 py-2 ${
                       c.position === 1 || mine ? 'glow-clan' : ''
-                    } ${flash === c.clanId ? 'ring-2 ring-gold-400' : ''}`}
+                    } ${award?.target === c.clanId ? 'ring-2 ring-gold-400' : ''}`}
                   >
                     <span className="w-9 shrink-0 text-center font-display text-2xl font-bold tabular-nums text-slate-100">{c.position}º</span>
                     <span aria-hidden="true" className="shrink-0">
@@ -230,7 +191,7 @@ export function LiveLeaderboard({ seasonId, initial, myClanId, myMemberId, myUse
                   layout={!reduce}
                   transition={spring}
                   data-testid={`member-${m.memberId}`}
-                  className={`flex items-center gap-3 rounded-md border-2 px-3 py-1.5 ${m.memberId === myMemberId ? 'border-gold-400/70 bg-slate-800' : 'border-slate-700'} ${flash === m.memberId ? 'ring-2 ring-gold-400' : ''}`}
+                  className={`flex items-center gap-3 rounded-md border-2 px-3 py-1.5 ${m.memberId === myMemberId ? 'border-gold-400/70 bg-slate-800' : 'border-slate-700'} ${award?.target === m.memberId ? 'ring-2 ring-gold-400' : ''}`}
                 >
                   <span className="w-9 shrink-0 text-center font-display text-xl font-bold tabular-nums text-slate-100">{m.position}º</span>
                   <RpgAvatar config={DEFAULT_AVATAR} rank={m.rank} size={32} isLeader={m.isWeeklyLeader} title={`Avatar de ${m.name}`} idPrefix={`lb-${m.memberId}`} />

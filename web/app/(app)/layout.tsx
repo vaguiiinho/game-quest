@@ -1,19 +1,14 @@
-import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui-rpg/Toast';
 import { logoutAction } from '@/lib/actions/auth';
 import { getMe, listUsers } from '@/lib/api/reads';
+import { orNull } from '@/lib/api/safe';
 import { AppNav } from '@/components/hud/AppNav';
 import { isAdmin } from '@/lib/roles';
 
+/** Só o badge é opcional: `orNull` engole a falha, mas propaga redirect() (ex.: 401 -> /session-expired). */
 async function pendingUsers(): Promise<number> {
-  try {
-    return (await listUsers({ status: 'PENDING_APPROVAL', limit: 1 })).counts.pending;
-  } catch (error) {
-    // redirect() (ex.: 401 -> /session-expired) precisa propagar; so o badge e opcional.
-    if (isRedirectError(error)) throw error;
-    return 0;
-  }
+  return (await orNull(listUsers({ status: 'PENDING_APPROVAL', limit: 1 })))?.counts.pending ?? 0;
 }
 
 export default async function AppLayout({ children }: { children: ReactNode }) {

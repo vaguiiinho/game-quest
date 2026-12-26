@@ -19,6 +19,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Acima do teto de 15 s das transações da API: só corta chamada pendurada, não escrita lenta. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/** Código usado quando a resposta de erro não traz `code` (ex.: erro do proxy). */
+const FALLBACK_CODES: Record<number, string> = {
+  400: 'VALIDATION_ERROR',
+  401: 'UNAUTHORIZED',
+  422: 'VALIDATION_ERROR',
+  429: 'RATE_LIMITED',
+};
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -73,6 +84,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
       headers: reqHeaders,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const text = await res.text();
     let json: unknown = null;
@@ -84,9 +96,9 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
       }
     }
     if (res.ok) return { ok: true, data: json as T };
-    const err = (json ?? {}) as { code?: string; message?: string | string[] };
-    const code = err.code ?? (res.status === 401 ? 'UNAUTHORIZED' : res.status === 429 ? 'RATE_LIMITED' : res.status === 422 || res.status === 400 ? 'VALIDATION_ERROR' : 'UNKNOWN_ERROR');
-    return { ok: false, status: res.status, code, message: messageForCode(code), details: (json as { details?: unknown } | null)?.details };
+    const err = (json ?? {}) as { code?: string; details?: unknown };
+    const code = err.code ?? FALLBACK_CODES[res.status] ?? 'UNKNOWN_ERROR';
+    return { ok: false, status: res.status, code, message: messageForCode(code), details: err.details };
   } catch {
     return { ok: false, status: 0, code: 'NETWORK_ERROR', message: messageForCode('NETWORK_ERROR') };
   }

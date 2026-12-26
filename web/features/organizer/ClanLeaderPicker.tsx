@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { assignLeaderAction } from '@/lib/actions/organizer';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnRpg, inputCls } from '@/components/ui-rpg/styles';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 type Props = {
   seasonId: string;

@@ -1,12 +1,12 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { issueCardAction } from '@/lib/actions/gameplay';
 import { Alert, Field } from '@/components/ui-rpg/Field';
 import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui-rpg/styles';
 import { formatDateTime } from '@/lib/format';
-import type { FieldErrors } from '@/lib/schemas';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 const DURATIONS = [1, 3, 7, 14, 30] as const;
 const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -18,9 +18,7 @@ export function CardDialog({ seasonId, memberId, memberName, type, disabled }: P
   const [reason, setReason] = useState('');
   const [duration, setDuration] = useState<string>('3');
   const [custom, setCustom] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { run, pending, errors, formError } = useRunAction();
   const toast = useToast();
   const isRed = type === 'RED';
 
@@ -32,19 +30,16 @@ export function CardDialog({ seasonId, memberId, memberName, type, disabled }: P
   };
   const until = computeUntil(openedAt);
 
-  function submit(e: React.FormEvent) {
+  function submit(e: React.SubmitEvent) {
     e.preventDefault();
-    setErrors({});
-    setFormError(null);
-    start(async () => {
-      const res = await issueCardAction({ seasonId, memberId, type, reason, suspendedUntil: computeUntil(Date.now()) });
-      if (res.ok) {
-        toast(type === 'YELLOW' ? `Cartão amarelo aplicado a ${memberName}` : `Cartão vermelho aplicado a ${memberName}`, 'success');
+    run(
+      () => issueCardAction({ seasonId, memberId, type, reason, suspendedUntil: computeUntil(Date.now()) }),
+      () => {
+        toast(`${isRed ? 'Cartão vermelho' : 'Cartão amarelo'} aplicado a ${memberName}`, 'success');
         setOpen(false);
         setReason('');
-      } else if (res.fieldErrors) setErrors(res.fieldErrors);
-      else setFormError(res.message ?? null);
-    });
+      },
+    );
   }
 
   return (

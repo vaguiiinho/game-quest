@@ -1,6 +1,6 @@
 'use client';
 import { motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
 
 type Props = { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; /** A22: abre girando -6° -> 0° (CardDialog). */ tilt?: boolean };
 
@@ -9,10 +9,7 @@ export function Modal({ open, onClose, title, children, wide = false, tilt = fal
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
+  const close = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -24,7 +21,7 @@ export function Modal({ open, onClose, title, children, wide = false, tilt = fal
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        closeRef.current();
+        close();
       } else if (e.key === 'Tab') {
         const items = focusables();
         if (items.length === 0) return;

@@ -79,8 +79,9 @@ import { SeasonsController } from './presentation/seasons.controller';
     },
     {
       provide: UpdateSeasonUseCase,
-      useFactory: (s: SeasonRepository, j: SeasonJobScheduler) => new UpdateSeasonUseCase(s, j),
-      inject: [SEASON_REPOSITORY, SEASON_JOB_SCHEDULER],
+      useFactory: (s: SeasonRepository, j: SeasonJobScheduler, u: UnitOfWork) =>
+        new UpdateSeasonUseCase(s, j, u),
+      inject: [SEASON_REPOSITORY, SEASON_JOB_SCHEDULER, UNIT_OF_WORK],
     },
     {
       provide: ActivateSeasonUseCase,
@@ -89,13 +90,15 @@ import { SeasonsController } from './presentation/seasons.controller';
         c: ClanRepository,
         m: SeasonMemberRepository,
         j: SeasonJobScheduler,
+        u: UnitOfWork,
         clock: Clock,
-      ) => new ActivateSeasonUseCase(s, c, m, j, clock),
+      ) => new ActivateSeasonUseCase(s, c, m, j, u, clock),
       inject: [
         SEASON_REPOSITORY,
         CLAN_REPOSITORY,
         SEASON_MEMBER_REPOSITORY,
         SEASON_JOB_SCHEDULER,
+        UNIT_OF_WORK,
         CLOCK,
       ],
     },

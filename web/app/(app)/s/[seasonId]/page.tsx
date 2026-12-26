@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { BannerRow } from '@/features/hud/BannerRow';
 import { CrownDrop } from '@/features/hud/CrownDrop';
 import { LeaderCrownBadge } from '@/features/hud/LeaderCrownBadge';
-import { LeaderSync } from '@/features/hud/LeaderSync';
+import { SeasonSync } from '@/features/hud/SeasonSync';
 import { RankProgressBar } from '@/features/hud/RankProgressBar';
 import { SeasonCountdownRibbon } from '@/features/hud/SeasonCountdownRibbon';
 import { MotionList } from '@/features/motion/MotionList';
@@ -20,6 +20,7 @@ import { Alert } from '@/components/ui-rpg/Field';
 import { RankBadge } from '@/components/ui-rpg/RankBadge';
 import { StateBlock } from '@/components/ui-rpg/StateBlock';
 import { getLeaderboard, getMe, getProgress, getSeason, listMembers, listQuests } from '@/lib/api/reads';
+import { orNull } from '@/lib/api/safe';
 import { requirePlayerArea } from '@/lib/guards';
 import { isFuture } from '@/lib/time';
 
@@ -35,7 +36,7 @@ type SectionProps = {
 };
 
 async function QuestsSection({ seasonId, scope, title, isLeader, clanColor, clanWithoutLeader }: SectionProps) {
-  const quests = await listQuests(seasonId, scope).catch(() => null);
+  const quests = await orNull(listQuests(seasonId, scope));
   if (!quests) return <StateBlock kind="error" title={`Não foi possível carregar: ${title}`} />;
   const clanScope = scope === 'CLAN_COLLECTIVE';
   return (
@@ -67,7 +68,7 @@ async function QuestsSection({ seasonId, scope, title, isLeader, clanColor, clan
 }
 
 async function RankingSection({ seasonId, myClanId, myMemberId, myUserId }: { seasonId: string; myClanId: string | null; myMemberId?: string; myUserId: string }) {
-  const board = await getLeaderboard(seasonId).catch(() => null);
+  const board = await orNull(getLeaderboard(seasonId));
   if (!board) return <StateBlock kind="error" title="Não foi possível carregar o ranking." />;
   return <LiveLeaderboard seasonId={seasonId} initial={board} myClanId={myClanId} myMemberId={myMemberId} myUserId={myUserId} />;
 }
@@ -95,7 +96,7 @@ export default async function SeasonHudPage({ params }: Params) {
     <div className="space-y-6">
       <CardAlertToast myUserId={me.userId} />
       <RankUpToast myUserId={me.userId} />
-      <LeaderSync seasonId={seasonId} myClanId={season.myClanId} />
+      <SeasonSync seasonId={seasonId} myClanId={season.myClanId} />
 
       <header className="space-y-4">
         <h1 className="sr-only">{season.name}</h1>

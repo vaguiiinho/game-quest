@@ -5,7 +5,7 @@ import { Alert } from '@/components/ui-rpg/Field';
 import { Modal } from '@/components/ui-rpg/Modal';
 import { useToast } from '@/components/ui-rpg/Toast';
 import { btnDanger, btnGhost, btnPrimary, btnRpg } from '@/components/ui-rpg/styles';
-import { useRunAction } from './useRunAction';
+import { useRunAction } from '@/lib/hooks/useRunAction';
 
 export function AssignLeaderDialog({ seasonId, clanId, memberId, memberName, disabled }: { seasonId: string; clanId: string; memberId: string; memberName: string; disabled?: boolean }) {
   const [open, setOpen] = useState(false);

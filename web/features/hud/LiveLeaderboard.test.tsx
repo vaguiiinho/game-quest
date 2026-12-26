@@ -29,9 +29,9 @@ const initial: Leaderboard = {
 const setup = (connected = true) => {
   const socket = new FakeSocket();
   render(
-    <SocketContext.Provider value={{ socket, connected }}>
+    <SocketContext value={{ socket, connected }}>
       <LiveLeaderboard seasonId="s1" initial={initial} myClanId="c2" myMemberId="m2" myUserId="u2" />
-    </SocketContext.Provider>,
+    </SocketContext>,
   );
   return socket;
 };
@@ -51,6 +51,23 @@ describe('LiveLeaderboard', () => {
     expect(order()).toEqual(['clan-c2', 'clan-c1']);
     expect(within(screen.getByTestId('clan-c2')).getByText('150')).toBeInTheDocument();
     expect(within(screen.getByTestId('clan-c2')).getByText('1º')).toBeInTheDocument();
+  });
+
+  it('keeps both updates when two events arrive in the same tick', () => {
+    const socket = setup();
+    act(() => {
+      socket.emit('leaderboard:updated', { seasonId: 's1', clans: [{ clanId: 'c1', totalXp: 300 }], members: [] });
+      socket.emit('leaderboard:updated', { seasonId: 's1', clans: [{ clanId: 'c2', totalXp: 200 }], members: [] });
+    });
+    expect(within(screen.getByTestId('clan-c1')).getByText('300')).toBeInTheDocument();
+    expect(within(screen.getByTestId('clan-c2')).getByText('200')).toBeInTheDocument();
+  });
+
+  it('adopts fresh server data after a refresh', () => {
+    const ui = (board: Leaderboard) => <LiveLeaderboard seasonId="s1" initial={board} myClanId="c2" />;
+    const { rerender } = render(ui(initial));
+    rerender(ui({ ...initial, clans: initial.clans.map((c) => ({ ...c, totalXp: c.totalXp + 1000 })) }));
+    expect(within(screen.getByTestId('clan-c1')).getByText('1.100')).toBeInTheDocument();
   });
 
   it('updates members on the players tab and ignores other seasons', async () => {

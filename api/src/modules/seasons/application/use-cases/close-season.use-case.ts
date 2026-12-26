@@ -6,7 +6,7 @@ import type { SeasonHighlightsSource } from '../ports/season-highlights-source.p
 import type { SeasonJobScheduler } from '../ports/season-job-scheduler.port';
 import type { SeasonResultRepository } from '../ports/season-result.repository';
 import type { SeasonRepository } from '../ports/season.repository';
-import { assertOrganizer, loadSeason } from '../season-guards';
+import { assertOrganizer, loadSeasonForUpdate } from '../season-guards';
 
 export type CloseSeasonInput = { actorId: string; seasonId: string };
 export type CloseSeasonOutput = { seasonId: string; status: string };
@@ -23,11 +23,11 @@ export class CloseSeasonUseCase {
   ) {}
 
   async execute(input: CloseSeasonInput): Promise<CloseSeasonOutput> {
-    const season = await loadSeason(this.seasons, input.seasonId);
-    assertOrganizer(season, input.actorId);
     const now = this.clock.now();
 
-    await this.uow.run(async () => {
+    const season = await this.uow.run(async () => {
+      const season = await loadSeasonForUpdate(this.seasons, input.seasonId);
+      assertOrganizer(season, input.actorId);
       season.close(now); // lanca INVALID_SEASON_STATUS fora de ACTIVE
       const clans = await this.clans.findBySeason(season.id);
       const stats = await this.highlights.loadMemberStats(season.id.value);
@@ -45,6 +45,7 @@ export class CloseSeasonUseCase {
         highlights: computeHighlights(stats),
         createdAt: now,
       });
+      return season;
     });
     await this.scheduler.cancelWeeklyRollover(season.id.value);
     return { seasonId: season.id.value, status: season.status };

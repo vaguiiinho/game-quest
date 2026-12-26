@@ -9,6 +9,19 @@ export async function loadSeason(seasons: SeasonRepository, seasonId: string): P
   return season;
 }
 
+/**
+ * Carrega a temporada com a linha travada: `save` regrava o status, entao toda transicao/edicao
+ * precisa ler e gravar na mesma transacao (senao uma edicao concorrente reabre uma encerrada).
+ */
+export async function loadSeasonForUpdate(
+  seasons: SeasonRepository,
+  seasonId: string,
+): Promise<Season> {
+  const season = await seasons.findByIdForUpdate(UniqueEntityId.restore(seasonId));
+  if (!season) throw new NotFoundError('SEASON_NOT_FOUND', 'Season not found');
+  return season;
+}
+
 /** R2: so o organizador dono gerencia a temporada. */
 export function assertOrganizer(season: Season, actorId: string): void {
   if (!season.isOrganizedBy(UniqueEntityId.restore(actorId))) {
