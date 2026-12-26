@@ -8,7 +8,7 @@ import { Reason } from '../../../../shared/domain/value-objects/reason.vo';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
-import { assertOrganizer, loadSeason } from '../../../seasons/application/season-guards';
+import { assertOrganizer, loadSeasonForShare } from '../../../seasons/application/season-guards';
 import { Card } from '../../domain/card.entity';
 import { SuspensionPeriod } from '../../domain/suspension-period.vo';
 import type { CardRepository } from '../ports/card.repository';
@@ -50,11 +50,14 @@ export class IssueRedCardUseCase {
     const period = SuspensionPeriod.create(until, now);
 
     const outcome = await this.uow.run(async () => {
-      const member = await this.members.findByIdForUpdate(UniqueEntityId.restore(input.memberId));
-      if (!member || (input.seasonId && member.seasonId.value !== input.seasonId.toLowerCase())) {
+      const memberId = UniqueEntityId.restore(input.memberId);
+      const found = await this.members.findById(memberId);
+      if (!found || (input.seasonId && found.seasonId.value !== input.seasonId.toLowerCase())) {
         throw new NotFoundError('MEMBER_NOT_FOUND', 'Member not found');
       }
-      const season = await loadSeason(this.seasons, member.seasonId.value);
+      const season = await loadSeasonForShare(this.seasons, found.seasonId.value);
+      const member = await this.members.findByIdForUpdate(memberId);
+      if (!member) throw new NotFoundError('MEMBER_NOT_FOUND', 'Member not found');
       assertOrganizer(season, input.actorId);
       season.assertActive();
       const wasLeader = member.isWeeklyLeader;

@@ -11,7 +11,7 @@ import { Reason } from '../../../../shared/domain/value-objects/reason.vo';
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
-import { loadSeason } from '../../../seasons/application/season-guards';
+import { loadSeasonForShare } from '../../../seasons/application/season-guards';
 import { notifyAwards } from '../award-notifications';
 import type { WeeklyLeaderLogRepository } from '../ports/weekly-leader-log.repository';
 import type { XpAwarder, AwardRequest } from '../xp-awarder';
@@ -38,11 +38,11 @@ export class GrantRecognitionTokenUseCase {
 
   async execute(input: GrantRecognitionTokenInput): Promise<GrantRecognitionTokenOutput> {
     const reason = Reason.create(input.reason);
-    const season = await loadSeason(this.seasons, input.seasonId);
     const actorUserId = UniqueEntityId.restore(input.actorId);
     const now = this.clock.now();
 
     const { request, result } = await this.uow.run(async () => {
+      const season = await loadSeasonForShare(this.seasons, input.seasonId);
       season.assertActive();
       const found = await this.members.findByUserAndSeason(actorUserId, season.id);
       if (!found) throw new ForbiddenError('NOT_A_MEMBER', 'You are not a member of this season');
@@ -96,7 +96,7 @@ export class GrantRecognitionTokenUseCase {
       return { request: awardRequest, result: awarded };
     });
 
-    await notifyAwards(this.notifier, season.id.value, [{ request, result }]);
+    await notifyAwards(this.notifier, request.seasonId, [{ request, result }]);
     return { entryId: result.entryId, amount: request.amount };
   }
 }

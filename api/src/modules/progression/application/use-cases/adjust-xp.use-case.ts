@@ -8,7 +8,7 @@ import { XpDelta } from '../../../../shared/domain/value-objects/xp-delta.vo';
 import type { ClanRepository } from '../../../seasons/application/ports/clan.repository';
 import type { SeasonMemberRepository } from '../../../seasons/application/ports/season-member.repository';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
-import { assertOrganizer, loadSeason } from '../../../seasons/application/season-guards';
+import { assertOrganizer, loadSeasonForShare } from '../../../seasons/application/season-guards';
 import type { XpBucketName } from '../../domain/xp-buckets.vo';
 import { notifyAwards, type AwardRecord } from '../award-notifications';
 import type { XpAwarder, AwardRequest } from '../xp-awarder';
@@ -41,10 +41,10 @@ export class AdjustXpUseCase {
     }
     const delta = XpDelta.create(input.delta);
     const reason = Reason.create(input.reason);
-    const season = await loadSeason(this.seasons, input.seasonId);
-    assertOrganizer(season, input.actorId);
 
-    const { record, appliedAmount } = await this.uow.run(async () => {
+    const { seasonId, record, appliedAmount } = await this.uow.run(async () => {
+      const season = await loadSeasonForShare(this.seasons, input.seasonId);
+      assertOrganizer(season, input.actorId);
       season.assertActive();
       const entryId = UniqueEntityId.create().value;
       const base = {
@@ -82,10 +82,14 @@ export class AdjustXpUseCase {
       }
       const result = await this.awarder.award(request);
       const applied = input.target === 'MEMBER' ? result.applied.season : result.applied.clan;
-      return { record: { request, result } satisfies AwardRecord, appliedAmount: applied };
+      return {
+        seasonId: season.id.value,
+        record: { request, result } satisfies AwardRecord,
+        appliedAmount: applied,
+      };
     });
 
-    await notifyAwards(this.notifier, season.id.value, [record]);
+    await notifyAwards(this.notifier, seasonId, [record]);
     return { entryId: record.result.entryId, appliedAmount };
   }
 }

@@ -42,15 +42,62 @@ jobs:
       - name: Testes unitarios + cobertura
         run: npm run test:cov
 
-      - name: Testes e2e (api)
-        run: npm run test:e2e -w @game-quest/api
-
       - name: Build
         run: npm run build
 
+  e2e:
+    name: Testes e2e (Postgres + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      REDIS_URL: redis://localhost:6379
+      E2E_REAL_INFRA: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run prisma:generate -w @game-quest/api
+
+      - name: Aplicar migrations
+        run: npm run prisma:deploy -w @game-quest/api
+
+      - name: Testes e2e (api)
+        run: npm run test:e2e -w @game-quest/api
+
   release:
     name: Versionar (tag + release)
-    needs: ci
+    needs: [ci, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

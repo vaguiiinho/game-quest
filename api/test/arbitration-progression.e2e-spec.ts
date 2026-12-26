@@ -159,6 +159,16 @@ describe('arbitration + progression + avatars (e2e, CA1-CA13)', () => {
       bonusJustification: 'Trabalho excepcional',
       authorMemberId: g.memberIds.ana,
     });
+    // missao de cla: o autor e o lider que enviou, sem depender do nome (homonimos)
+    const clanSubmission = await g
+      .http()
+      .get(`/api/submissions/${submissionIds.clan}`)
+      .set(...g.auth('org'))
+      .expect(200);
+    expect(clanSubmission.body).toMatchObject({
+      scope: 'CLAN_COLLECTIVE',
+      authorMemberId: g.memberIds.ana,
+    });
   });
 
   it('CA10: the last eligible clan member completing on time triggers the engagement bonus once', async () => {

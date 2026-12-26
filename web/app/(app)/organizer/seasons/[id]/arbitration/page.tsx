@@ -31,9 +31,7 @@ export default async function ArbitrationPage({ params, searchParams }: { params
     else {
       const [{ data: quest }, members] = await Promise.all([getQuest(sub.questId), listMembers(id)]);
       const item = pending.items.find((i) => i.submissionId === selectedId);
-      const author =
-        members.find((m) => m.memberId === sub.authorMemberId) ??
-        members.find((m) => m.name === sub.authorName && season.clans.find((c) => c.clanId === m.clanId)?.name === sub.clanName);
+      const author = members.find((m) => m.memberId === sub.authorMemberId);
       const cards = author ? (await listCards(id, author.memberId)).filter((c) => c.status === 'ACTIVE') : [];
       const baseXp = quest?.baseXp ?? 0;
       const cap = bonusCap({

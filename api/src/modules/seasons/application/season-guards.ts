@@ -22,6 +22,19 @@ export async function loadSeasonForUpdate(
   return season;
 }
 
+/**
+ * Para escritas de XP, cartoes e avaliacoes: segura o encerramento ate o commit, para o podio nao
+ * ser calculado sem elas. Ordem de locks (anti-deadlock): temporada -> submissao -> membro -> cla -> usuario.
+ */
+export async function loadSeasonForShare(
+  seasons: SeasonRepository,
+  seasonId: string,
+): Promise<Season> {
+  const season = await seasons.findByIdForShare(UniqueEntityId.restore(seasonId));
+  if (!season) throw new NotFoundError('SEASON_NOT_FOUND', 'Season not found');
+  return season;
+}
+
 /** R2: so o organizador dono gerencia a temporada. */
 export function assertOrganizer(season: Season, actorId: string): void {
   if (!season.isOrganizedBy(UniqueEntityId.restore(actorId))) {

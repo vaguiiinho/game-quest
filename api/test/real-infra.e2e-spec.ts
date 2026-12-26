@@ -159,6 +159,49 @@ maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
     expect(row).toMatchObject({ status: 'CLOSED', name: 'Temporada em corrida' });
   });
 
+  it('XP, cards and approvals racing with the closing are refused instead of landing after the podium', async () => {
+    const submission = await g.submit('ana', await g.newQuest({ baseXp: 90 }));
+    const ledgerSize = async () =>
+      (await sql('SELECT count(*)::int AS n FROM xp_ledger_entries'))[0]!.n;
+    const before = await ledgerSize();
+    const post = (path: string, body: object) =>
+      g
+        .http()
+        .post(path)
+        .set(...g.auth('org'))
+        .send(body);
+    let racing: Promise<{ status: number; body: { code?: string } }[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE seasons SET status = 'CLOSED', closed_at = now() WHERE id = '${g.seasonId}'`,
+      );
+      racing = Promise.all([
+        g.approve(submission),
+        post(`/api/seasons/${g.seasonId}/xp-adjustments`, {
+          target: 'MEMBER',
+          targetId: g.memberIds.ana,
+          delta: 50,
+          reason: 'Ajuste durante o encerramento',
+        }),
+        post(`/api/seasons/${g.seasonId}/cards`, {
+          memberId: g.memberIds.caio,
+          type: 'YELLOW',
+          reason: 'Cartao durante o encerramento',
+        }),
+      ]);
+      await new Promise((r) => setTimeout(r, 500));
+    });
+    const outcomes = await racing!;
+    const after = await ledgerSize();
+    await sql(
+      `UPDATE seasons SET status = 'ACTIVE', closed_at = NULL WHERE id = '${g.seasonId}' RETURNING id`,
+    );
+    expect(outcomes.map((r) => [r.status, r.body.code])).toEqual(
+      Array(3).fill([409, 'SEASON_NOT_ACTIVE']),
+    );
+    expect(after).toBe(before);
+  });
+
   it('concurrent double approval of one submission: exactly one wins and XP is credited once', async () => {
     const quest = await g.newQuest({ baseXp: 70 });
     const submission = await g.submit('bia', quest);

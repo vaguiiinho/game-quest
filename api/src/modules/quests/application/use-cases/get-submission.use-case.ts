@@ -26,7 +26,7 @@ export type GetSubmissionOutput = {
   evaluatedAt: string | null;
   authorName: string;
   clanName: string;
-  /** Membro autor (null em missoes de cla): usado pelo painel de arbitragem para emitir cartoes. */
+  /** Membro que enviou, inclusive em missao de cla (null se saiu da temporada): alvo dos cartoes. */
   authorMemberId: string | null;
 };
 
@@ -55,6 +55,10 @@ export class GetSubmissionUseCase {
     }
 
     const quest = await this.quests.findById(submission.questId);
+    const authorMemberId =
+      submission.memberId?.value ??
+      (await this.seasons.findMemberByUser(season.id, submission.submittedByUserId.value))?.id ??
+      null;
     const evidenceUrls = await Promise.all(
       submission.evidenceKeys.map((key) => this.storage.presignGet(key, EVIDENCE_READ_TTL_SECONDS)),
     );
@@ -75,7 +79,7 @@ export class GetSubmissionUseCase {
       evaluatedAt: submission.evaluatedAt?.toISOString() ?? null,
       authorName: (await this.seasons.findUserName(submission.submittedByUserId.value)) ?? '',
       clanName: (await this.seasons.findClanName(submission.clanId.value)) ?? '',
-      authorMemberId: submission.memberId?.value ?? null,
+      authorMemberId,
     };
   }
 }

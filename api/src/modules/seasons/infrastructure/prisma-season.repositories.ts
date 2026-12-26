@@ -84,6 +84,11 @@ export class PrismaSeasonRepository implements SeasonRepository {
     return this.findById(id);
   }
 
+  async findByIdForShare(id: UniqueEntityId): Promise<Season | null> {
+    await this.host.client.$queryRaw`SELECT id FROM seasons WHERE id = ${id.value}::uuid FOR SHARE`;
+    return this.findById(id);
+  }
+
   async findManyByIds(ids: UniqueEntityId[]): Promise<Season[]> {
     const rows = await this.host.client.season.findMany({
       where: { id: { in: ids.map((i) => i.value) } },

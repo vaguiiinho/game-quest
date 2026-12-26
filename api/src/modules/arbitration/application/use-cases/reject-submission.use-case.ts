@@ -4,7 +4,7 @@ import { ConflictError, NotFoundError } from '../../../../shared/domain/errors/d
 import { UniqueEntityId } from '../../../../shared/domain/value-objects/unique-entity-id.vo';
 import type { SubmissionRepository } from '../../../quests/application/ports/submission.repository';
 import type { SeasonRepository } from '../../../seasons/application/ports/season.repository';
-import { assertOrganizer, loadSeason } from '../../../seasons/application/season-guards';
+import { assertOrganizer, loadSeasonForShare } from '../../../seasons/application/season-guards';
 import { Feedback } from '../../domain/feedback.vo';
 
 export type RejectSubmissionInput = { actorId: string; submissionId: string; feedback: string };
@@ -22,11 +22,13 @@ export class RejectSubmissionUseCase {
   async execute(input: RejectSubmissionInput): Promise<RejectSubmissionOutput> {
     const feedback = Feedback.create(input.feedback);
     return this.uow.run(async () => {
-      const submission = await this.submissions.findByIdForUpdate(
-        UniqueEntityId.restore(input.submissionId),
-      );
+      const submissionId = UniqueEntityId.restore(input.submissionId);
+      const found = await this.submissions.findById(submissionId);
+      if (!found) throw new NotFoundError('SUBMISSION_NOT_FOUND', 'Submission not found');
+      const season = await loadSeasonForShare(this.seasons, found.seasonId.value);
+      // relida sob lock: outra avaliacao pode ter terminado enquanto a temporada estava travada
+      const submission = await this.submissions.findByIdForUpdate(submissionId);
       if (!submission) throw new NotFoundError('SUBMISSION_NOT_FOUND', 'Submission not found');
-      const season = await loadSeason(this.seasons, submission.seasonId.value);
       assertOrganizer(season, input.actorId);
       season.assertActive();
       if (submission.status !== 'PENDING') {
