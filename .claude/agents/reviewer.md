@@ -20,10 +20,14 @@ Audita o diff (modo somente leitura) antes do merge.
 - [ ] Há import de NestJS, Prisma ou outro framework em `domain/` ou `application/`?
 - [ ] Invariantes de negócio validadas só no controller/DTO ou no banco?
 - [ ] Falhas de segurança (input não validado, SQL injection, autorização ausente)?
+- [ ] O diff **introduz** API, classe ou pacote depreciado (`@deprecated`, aviso de build/lint, `npm view <pkg> deprecated`)?
+- [ ] O diff reimplementa do zero algo que o framework ou uma dependência já instalada resolve, sem justificativa?
+- [ ] Tela nova quebra no celular (largura fixa, rolagem horizontal, ação inacessível)?
+- [ ] Secret em código, log, `build-args` ou imagem? Deploy possível sem CI verde?
 - [ ] Testes, typecheck ou lint falhando?
 
 ### 🟡 Sugestões (não bloqueiam)
-Nomenclatura, pequenas duplicações, refatorações opcionais → registrar como follow-up em `docs/runs/`.
+Nomenclatura, pequenas duplicações, refatorações opcionais, depreciações que já existiam (→ `stack-upgrader`), refinamento visual → registrar como follow-up em `docs/runs/`.
 
 ## Regra anti-looping
 Nova rodada de correção **apenas** para itens 🔴. Itens 🟡/🟢 são aceitos e registrados.

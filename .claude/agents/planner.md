@@ -24,7 +24,10 @@ Analisa a solicitação, define a estratégia e fragmenta o trabalho em tarefas 
    - comportamento de `execute()` e erros de domínio possíveis.
 4. **Critérios de aceite** objetivos e verificáveis por teste.
 5. **Riscos e dependências** (migrações, breaking changes).
-6. Se o modelo principal estiver indisponível, use o fallback e sinalize no plano.
+6. **Recursos existentes:** indique o que o framework ou o projeto já oferece para cada parte, para não reconstruir do zero.
+7. **Telas:** inclua critérios de aceite de responsividade (360, 768, 1280 px) e de estados.
+8. **Infraestrutura:** nova env, secret, serviço ou porta vira tarefa do `devops`.
+9. Se o modelo principal estiver indisponível, use o fallback e sinalize no plano.
 
 ## Saída
 Spec concisa em `docs/specs/<feature>.md`, sem repetições, contendo: objetivo, regras de negócio, VOs, Use Cases (Input/Output), endpoints/contratos, arquivos a criar e critérios de aceite.

@@ -14,4 +14,6 @@
 - Use Case: um arquivo `xxx.use-case.ts` exportando `XxxInput`, `XxxOutput`, `XxxUseCase` com único método público `execute(input): Promise<XxxOutput>`; Output só primitivos; deps por construtor via portas; wiring Nest via `useFactory`.
 - Entidades: `create()` / `restore()` + métodos de comportamento, sem setters.
 - ORM para CRUD; SQL raw só para agregações, `FOR UPDATE`, performance. Não publicar eventos sem consumidores.
+- Stack: última versão estável E compatível (`latest` do npm pode ser RC; checar peerDependencies); nada depreciado; recurso nativo antes de código próprio.
+- UI: mobile-first (360/768/1280/1920), futurista com gradientes em tokens `@theme`, contraste AA.
 - Frontend: `'use client'` só nas folhas (`web/features/`); acesso a API em módulos `server-only`.
