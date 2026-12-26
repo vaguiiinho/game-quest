@@ -73,9 +73,9 @@ import { SeasonsController } from './presentation/seasons.controller';
     },
     {
       provide: CreateSeasonUseCase,
-      useFactory: (s: SeasonRepository, u: UserDirectory, c: Clock) =>
-        new CreateSeasonUseCase(s, u, c),
-      inject: [SEASON_REPOSITORY, USER_DIRECTORY, CLOCK],
+      useFactory: (s: SeasonRepository, u: UserDirectory, c: Clock, w: UnitOfWork) =>
+        new CreateSeasonUseCase(s, u, c, w),
+      inject: [SEASON_REPOSITORY, USER_DIRECTORY, CLOCK, UNIT_OF_WORK],
     },
     {
       provide: UpdateSeasonUseCase,

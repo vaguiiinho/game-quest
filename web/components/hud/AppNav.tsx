@@ -11,7 +11,7 @@ type Props = {
   logoutAction: () => void | Promise<void>;
 };
 
-/** Cabeçalho principal. A conta demo (ADR 0009) só enxerga Avatar e o aviso de reset diário. */
+/** Cabeçalho principal. A conta demo (ADR 0010) leva o selo e o aviso de reset diário. */
 export function AppNav({ name, role, pending = 0, logoutAction }: Props) {
   const home = homeForRole(role);
   const demo = isDemo(role);
@@ -21,7 +21,7 @@ export function AppNav({ name, role, pending = 0, logoutAction }: Props) {
       <nav aria-label="Principal" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2">
         <Link href={home} className="font-display text-lg font-bold tracking-wide text-amber-300">Game Quest</Link>
         <div className="flex flex-wrap items-center gap-4 text-sm">
-          {demo ? null : <Link href={home} className={linkCls}>{canOrganize(role) ? 'Painel do organizador' : 'Temporadas'}</Link>}
+          <Link href={home} className={linkCls}>{canOrganize(role) ? 'Painel do organizador' : 'Temporadas'}</Link>
           {admin ? (
             <Link
               href="/admin/users"

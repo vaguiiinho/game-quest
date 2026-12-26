@@ -1,6 +1,10 @@
 import { Body, Controller, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import { CreateClanOutput, CreateClanUseCase } from '../application/use-cases/create-clan.use-case';
 import { UpdateClanOutput, UpdateClanUseCase } from '../application/use-cases/update-clan.use-case';
@@ -19,6 +23,7 @@ export class ClansController {
     private readonly requestCrestUpload: RequestCrestUploadUseCase,
   ) {}
 
+  @AllowDemo()
   @Post('seasons/:seasonId/clans')
   @UseGuards(SeasonScopeGuard)
   create(
@@ -39,6 +44,7 @@ export class ClansController {
     return this.requestCrestUpload.execute({ ...body, actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Patch('clans/:clanId')
   update(
     @CurrentUser() user: AuthenticatedUser,

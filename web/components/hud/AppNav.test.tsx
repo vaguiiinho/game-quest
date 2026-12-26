@@ -5,13 +5,13 @@ import { AppNav } from './AppNav';
 const logout = async () => {};
 
 describe('AppNav', () => {
-  it('shows only Avatar plus the demo badge and reset notice for DEMO', async () => {
+  it('shows the organizer panel plus the demo badge and reset notice for DEMO', async () => {
     const { container } = render(<AppNav name="Conta Demo" role="DEMO" logoutAction={logout} />);
     expect(screen.queryByRole('link', { name: 'Temporadas' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /Painel/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Painel do organizador' })).toHaveAttribute('href', '/organizer/seasons');
     expect(screen.queryByRole('link', { name: /Usuários/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Avatar' })).toHaveAttribute('href', '/avatar');
-    expect(screen.getByRole('link', { name: 'Game Quest' })).toHaveAttribute('href', '/avatar');
+    expect(screen.getByRole('link', { name: 'Game Quest' })).toHaveAttribute('href', '/organizer/seasons');
     expect(screen.getByText('Conta demo')).toBeInTheDocument();
     expect(screen.getByText('Os dados desta conta são apagados todo dia às 03:00 (Brasília).')).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);

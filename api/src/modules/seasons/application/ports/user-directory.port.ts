@@ -13,6 +13,8 @@ export type UserSummary = {
 /** Consulta de usuarios (modulo identity) vista pelo modulo seasons. */
 export interface UserDirectory {
   findById(id: string): Promise<UserSummary | null>;
+  /** Trava a linha do usuario ate o fim da transacao (R37: serializa o limite do demo). */
+  lockById(id: string): Promise<void>;
   findByEmail(email: string): Promise<UserSummary | null>;
   findManyByIds(ids: string[]): Promise<UserSummary[]>;
 }

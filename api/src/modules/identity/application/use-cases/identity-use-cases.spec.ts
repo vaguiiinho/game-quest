@@ -35,6 +35,18 @@ describe('RegisterParticipantUseCase', () => {
     expect(JSON.stringify(out)).not.toContain('Senha1234');
   });
 
+  it('refuses the reserved demo domain (R38) and saves nothing', async () => {
+    const { register, users } = setup();
+    await expect(
+      register.execute({
+        name: 'Ana',
+        email: 'ANA@Demo.GameQuest.invalid',
+        password: 'Senha1234',
+      }),
+    ).rejects.toMatchObject({ code: 'EMAIL_DOMAIN_RESERVED', category: 'VALIDATION' });
+    expect(users.items.size).toBe(0);
+  });
+
   it('rejects duplicated e-mail with EMAIL_ALREADY_IN_USE', async () => {
     const { register } = setup();
     await register.execute({ name: 'Ana', email: 'ana@x.com', password: 'Senha1234' });

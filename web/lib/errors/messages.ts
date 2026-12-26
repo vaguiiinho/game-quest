@@ -63,6 +63,9 @@ const MESSAGES: Record<string, string> = {
   DEMO_ACCOUNT_RESTRICTED: 'Recurso indisponível na conta demo.',
   CANNOT_MODIFY_DEMO: 'A conta demo não pode ser alterada.',
   USER_IS_DEMO: 'A conta demo não pode ser inscrita em temporadas.',
+  DEMO_SEASON_LIMIT: 'A conta demo permite no máximo 5 temporadas. Os dados são apagados todo dia às 03:00 (Brasília).',
+  EMAIL_DOMAIN_RESERVED: 'Este domínio de e-mail é reservado. Use outro e-mail.',
+  RATE_LIMITED: 'Muitas ações em pouco tempo. Aguarde um minuto e tente de novo.',
   NETWORK_ERROR: 'Não foi possível falar com o servidor. Tente novamente.',
   UNKNOWN_ERROR: 'Algo deu errado. Tente novamente.',
 };

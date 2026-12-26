@@ -12,7 +12,9 @@ import { CardStatusChip } from '@/components/ui-rpg/CardStatusChip';
 import { ClanBanner } from '@/components/ui-rpg/ClanBanner';
 import { ClanLeaderWarning } from '@/components/ui-rpg/ClanLeaderWarning';
 import { ClanLeaderPicker } from '@/features/organizer/ClanLeaderPicker';
-import { getSeason, listMembers } from '@/lib/api/reads';
+import { getMe, getSeason, listMembers } from '@/lib/api/reads';
+import { availableDemoParticipants } from '@/lib/demo-participants';
+import { isDemo } from '@/lib/roles';
 import { isFuture } from '@/lib/time';
 
 const TABS = [
@@ -25,7 +27,8 @@ const TABS = [
 export default async function OrganizerSeasonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const [{ id }, { tab: rawTab }] = await Promise.all([params, searchParams]);
   const tab = TABS.some(([k]) => k === rawTab) ? rawTab! : 'config';
-  const [season, members] = await Promise.all([getSeason(id), listMembers(id)]);
+  const [me, season, members] = await Promise.all([getMe(), getSeason(id), listMembers(id)]);
+  const demo = isDemo(me.role);
   const closed = season.status === 'CLOSED';
   const draft = season.status === 'DRAFT';
   const clansReady = season.clans.length >= 2;
@@ -43,7 +46,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
 
       {tab === 'clans' ? (
         <section className="space-y-4" aria-label="Clãs">
-          <ClanFormDialog seasonId={id} disabled={closed} />
+          <ClanFormDialog seasonId={id} disabled={closed} demo={demo} />
           {season.clans.length < 2 ? <Alert tone="warn">Nenhum clã ou poucos clãs. Crie ao menos dois.</Alert> : null}
           <ul className="grid gap-3 sm:grid-cols-2">
             {season.clans.map((c) => (
@@ -64,7 +67,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
                       members={members.filter((m) => m.clanId === c.clanId).map((m) => ({ memberId: m.memberId, name: m.name }))}
                     />
                   ) : null}
-                  <ClanFormDialog seasonId={id} clan={c} disabled={closed} />
+                  <ClanFormDialog seasonId={id} clan={c} disabled={closed} demo={demo} />
                 </div>
               </GamePanel>
             ))}
@@ -74,7 +77,7 @@ export default async function OrganizerSeasonPage({ params, searchParams }: { pa
 
       {tab === 'members' ? (
         <section className="space-y-6" aria-label="Membros">
-          <EnrollMemberForm seasonId={id} clans={season.clans.map((c) => ({ id: c.clanId, name: c.name }))} disabled={closed} />
+          <EnrollMemberForm seasonId={id} clans={season.clans.map((c) => ({ id: c.clanId, name: c.name }))} disabled={closed} demoCandidates={demo ? availableDemoParticipants(members) : undefined} />
           {members.length === 0 ? <p className="text-slate-400">Nenhum membro inscrito.</p> : null}
           {season.clans.map((c) => {
             const list = members.filter((m) => m.clanId === c.clanId);

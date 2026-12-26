@@ -116,6 +116,9 @@ export class InMemoryUserDirectory implements UserDirectory {
   findById(id: string): Promise<UserSummary | null> {
     return Promise.resolve(this.users.get(id) ?? null);
   }
+  lockById(): Promise<void> {
+    return Promise.resolve();
+  }
   findByEmail(email: string): Promise<UserSummary | null> {
     return Promise.resolve([...this.users.values()].find((u) => u.email === email) ?? null);
   }

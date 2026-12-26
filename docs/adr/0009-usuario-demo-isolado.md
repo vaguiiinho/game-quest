@@ -1,6 +1,6 @@
 # ADR 0009 — Usuário demo isolado (papel `DEMO`, deny-by-default e reset diário)
 
-- Status: aceito (2026-11-29).
+- Status: aceito (2026-11-29). Alterado pela ADR 0010 (2026-12-26): allowlist, hierarquia do papel e ledger no reset.
 - Spec: `docs/specs/v1.4-usuario-demo.md` (D1–D10, R29–R32). Complementa as ADRs 0007 e 0008.
 
 ## Contexto

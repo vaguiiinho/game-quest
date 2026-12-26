@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { GetQuestUseCase } from '../application/use-cases/get-quest.use-case';
 import {
   GetSubmissionOutput,
@@ -50,6 +54,7 @@ export class SubmissionsController {
       : this.submitIndividual.execute(input);
   }
 
+  @AllowDemo()
   @Get('submissions/:submissionId')
   get(
     @CurrentUser() user: AuthenticatedUser,

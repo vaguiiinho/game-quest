@@ -13,7 +13,7 @@ export type RequestWithAuth = Request & { user?: AuthenticatedUser; seasonRole?:
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
 
 /**
- * Libera a rota para a conta `DEMO` (V1.4, ADR 0009). Sem este decorator, toda rota autenticada
+ * Libera a rota para a conta `DEMO` (ADR 0009/0010). Sem este decorator, toda rota autenticada
  * recusa `DEMO` (deny-by-default). Allowlist fechada e travada por teste de inventario.
  */
 export const AllowDemo = (): MethodDecorator & ClassDecorator => SetMetadata(ALLOW_DEMO_KEY, true);

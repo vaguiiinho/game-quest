@@ -1,33 +1,33 @@
 /**
- * Linhas que tornam o reset inseguro (D8): a conta demo como ATOR sobre dados de terceiros e
- * QUALQUER lancamento de ledger (como usuario, ator ou membro). O ledger e append-only (R16) e
- * nunca e apagado. Soma > 0 => `DEMO_RESET_UNSAFE`.
+ * Mistura entre o sandbox demo e dados reais (R40). Soma > 0 => `DEMO_RESET_UNSAFE`.
  */
 export type DemoForeignActions = {
-  organizedSeasons: number;
-  submissionsJudged: number;
-  cardsIssued: number;
-  /** Lancamentos do ledger (e bonus de cla derivados) com o demo como user, actor ou membro. */
-  ledgerEntries: number;
-  leaderAssignments: number;
+  /** Linhas de usuarios nao-DEMO dentro de temporadas de organizador DEMO. */
+  outsidersInDemoSeasons: number;
+  /** Linhas de usuarios DEMO dentro de temporadas de terceiros. */
+  demoRowsInOtherSeasons: number;
+  /** Status de conta nao-DEMO alterado por um usuario DEMO. */
   statusChanges: number;
 };
 
 export type DemoPurgeCounts = {
+  users: number;
+  seasons: number;
   memberships: number;
   submissions: number;
   cards: number;
   leaderLogs: number;
+  ledgerEntries: number;
 };
 
 /**
- * Remove a conta `DEMO` e as linhas em que ela e SUJEITO (ADR 0009), exceto o ledger, que e
- * imutavel (a existencia de ledger bloqueia o reset antes). Deve rodar dentro do UnitOfWork do chamador.
+ * Apaga o sandbox demo inteiro (ADR 0010): todos os usuarios `DEMO` e as temporadas que eles
+ * organizam. Deve rodar dentro do UnitOfWork do chamador.
  */
 export interface DemoAccountPurger {
-  countForeignActions(userId: string): Promise<DemoForeignActions>;
-  /** Apaga as linhas relacionadas e o proprio usuario; devolve as contagens apagadas. */
-  purgeAccount(userId: string): Promise<DemoPurgeCounts>;
+  /** Trava o sandbox ate o fim da transacao e conta o que impede o purge. */
+  countForeignActions(): Promise<DemoForeignActions>;
+  purgeSandbox(): Promise<DemoPurgeCounts>;
 }
 
 export const DEMO_ACCOUNT_PURGER = Symbol('DemoAccountPurger');

@@ -10,7 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import {
   ActivateSeasonOutput,
@@ -51,11 +55,13 @@ export class SeasonsController {
     private readonly getResults: GetSeasonResultsUseCase,
   ) {}
 
+  @AllowDemo()
   @Get()
   list(@CurrentUser() user: AuthenticatedUser): Promise<ListSeasonsOutput> {
     return this.listSeasons.execute({ actorId: user.userId });
   }
 
+  @AllowDemo()
   @Post()
   @Roles('ORGANIZER')
   create(
@@ -65,6 +71,7 @@ export class SeasonsController {
     return this.createSeason.execute({ ...body, actorId: user.userId });
   }
 
+  @AllowDemo()
   @Get(':seasonId')
   @UseGuards(SeasonScopeGuard)
   get(
@@ -74,6 +81,7 @@ export class SeasonsController {
     return this.getSeason.execute({ actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Patch(':seasonId')
   @Roles('ORGANIZER')
   @UseGuards(SeasonScopeGuard)
@@ -85,6 +93,7 @@ export class SeasonsController {
     return this.updateSeason.execute({ ...body, actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Post(':seasonId/activate')
   @HttpCode(200)
   @Roles('ORGANIZER')
@@ -96,6 +105,7 @@ export class SeasonsController {
     return this.activateSeason.execute({ actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Post(':seasonId/close')
   @HttpCode(200)
   @Roles('ORGANIZER')
@@ -107,6 +117,7 @@ export class SeasonsController {
     return this.closeSeason.execute({ actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Get(':seasonId/results')
   @UseGuards(SeasonScopeGuard)
   results(

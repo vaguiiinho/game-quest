@@ -9,6 +9,7 @@ import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/application/ports/un
 import { TOKEN_VERIFIER } from '../../shared/application/ports/token-verifier.port';
 import { APP_ENV, type AppEnv } from '../../shared/infrastructure/config/env';
 import { JwtAuthGuard } from '../../shared/presentation/guards/jwt-auth.guard';
+import { DemoWriteThrottlerGuard } from '../../shared/presentation/guards/demo-write-throttler.guard';
 import { RolesGuard } from '../../shared/presentation/guards/roles.guard';
 import {
   ACCOUNT_MEMBERSHIP_GATEWAY,
@@ -54,6 +55,7 @@ const JWT_TOKEN_SERVICE = Symbol('JwtTokenService');
     { provide: TOKEN_VERIFIER, useExisting: JWT_TOKEN_SERVICE },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: DemoWriteThrottlerGuard },
     {
       provide: RegisterParticipantUseCase,
       useFactory: (users: UserRepository, hasher: PasswordHasher, clock: Clock) =>

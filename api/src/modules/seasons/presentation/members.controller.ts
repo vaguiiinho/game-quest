@@ -11,7 +11,11 @@ import {
 } from '@nestjs/common';
 import { IsOptional, IsUUID } from 'class-validator';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import {
   EnrollMemberOutput,
@@ -39,6 +43,7 @@ export class MembersController {
     private readonly removeMember: RemoveMemberUseCase,
   ) {}
 
+  @AllowDemo()
   @Get('seasons/:seasonId/members')
   @UseGuards(SeasonScopeGuard)
   list(
@@ -49,6 +54,7 @@ export class MembersController {
     return this.listMembers.execute({ actorId: user.userId, seasonId, clanId: query.clanId });
   }
 
+  @AllowDemo()
   @Post('seasons/:seasonId/members')
   @Roles('ORGANIZER')
   @UseGuards(SeasonScopeGuard)
@@ -60,6 +66,7 @@ export class MembersController {
     return this.enrollMember.execute({ ...body, actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Delete('members/:memberId')
   @Roles('ORGANIZER')
   remove(

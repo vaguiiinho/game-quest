@@ -38,6 +38,12 @@ describe('PrismaUnitOfWork + PrismaTransactionHost', () => {
     expect(host.client).toBe(prisma);
   });
 
+  it('accepts longer transaction options for offline routines', async () => {
+    const options = { maxWait: 1, timeout: 60_000 };
+    await new PrismaUnitOfWork(prisma, host, options).run(() => Promise.resolve());
+    expect(transactionCalls).toEqual([options]);
+  });
+
   it('reuses the outer transaction on nested run()', async () => {
     const inner = await uow.run(() => uow.run(() => Promise.resolve(host.client)));
     expect(inner).toBe(tx);

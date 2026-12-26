@@ -1,6 +1,7 @@
-import { ConflictError } from '../../../../shared/domain/errors/domain-error';
+import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domain-error';
 import type { Clock } from '../../../../shared/application/ports/clock.port';
 import { AccountStatus } from '../../domain/account-status.vo';
+import { isDemoSandboxEmail } from '../../domain/demo-sandbox-email';
 import { Email } from '../../domain/email.vo';
 import { PersonName } from '../../domain/person-name.vo';
 import { PlainPassword } from '../../domain/plain-password.vo';
@@ -28,6 +29,9 @@ export class RegisterParticipantUseCase {
     const name = PersonName.create(input.name);
     const email = Email.create(input.email);
     const password = PlainPassword.create(input.password);
+    if (isDemoSandboxEmail(email.value)) {
+      throw new ValidationError('This e-mail domain is reserved', 'EMAIL_DOMAIN_RESERVED');
+    }
     if (await this.users.existsByEmail(email)) {
       throw new ConflictError('EMAIL_ALREADY_IN_USE', 'E-mail already in use');
     }

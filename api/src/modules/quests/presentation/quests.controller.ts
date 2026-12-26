@@ -11,7 +11,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import {
   CreateQuestOutput,
@@ -39,6 +43,7 @@ export class QuestsController {
     private readonly publishQuest: PublishQuestUseCase,
   ) {}
 
+  @AllowDemo()
   @Get('seasons/:seasonId/quests')
   @UseGuards(SeasonScopeGuard)
   list(
@@ -49,6 +54,7 @@ export class QuestsController {
     return this.listQuests.execute({ actorId: user.userId, seasonId, scope: query.scope });
   }
 
+  @AllowDemo()
   @Post('seasons/:seasonId/quests')
   @Roles('ORGANIZER')
   @UseGuards(SeasonScopeGuard)
@@ -60,6 +66,7 @@ export class QuestsController {
     return this.createQuest.execute({ ...body, actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Get('quests/:questId')
   get(
     @CurrentUser() user: AuthenticatedUser,
@@ -68,6 +75,7 @@ export class QuestsController {
     return this.getQuest.execute({ actorId: user.userId, questId });
   }
 
+  @AllowDemo()
   @Patch('quests/:questId')
   @Roles('ORGANIZER')
   update(
@@ -78,6 +86,7 @@ export class QuestsController {
     return this.updateQuest.execute({ ...body, actorId: user.userId, questId });
   }
 
+  @AllowDemo()
   @Post('quests/:questId/publish')
   @HttpCode(200)
   @Roles('ORGANIZER')

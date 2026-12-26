@@ -6,8 +6,8 @@ import { ALLOW_DEMO_KEY, ROLES_KEY, type RequestWithAuth } from '../decorators/a
 
 /**
  * RBAC global com hierarquia (R25): `@Roles('ORGANIZER')` tambem admite `ADMIN`.
- * Deny-by-default para `DEMO` (V1.4, ADR 0009): so passa em rota com `@AllowDemo()`, e ainda
- * precisa satisfazer `@Roles` (que `DEMO` nao satisfaz, exceto `@Roles('DEMO')`).
+ * Deny-by-default para `DEMO` (ADR 0009/0010): so passa em rota com `@AllowDemo()`, e ainda
+ * precisa satisfazer `@Roles` (`DEMO` satisfaz `ORGANIZER`, nunca `ADMIN` nem `PARTICIPANT`).
  */
 @Injectable()
 export class RolesGuard implements CanActivate {

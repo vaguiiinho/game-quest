@@ -559,6 +559,83 @@ describe('Members', () => {
   });
 });
 
+describe('demo sandbox rules (V1.5)', () => {
+  const season = {
+    name: 'Temp',
+    startsAt: '2026-03-01T00:00:00Z',
+    endsAt: '2026-06-01T00:00:00Z',
+  };
+
+  it('R37: the demo account holds at most 5 seasons; other roles are not limited', async () => {
+    const f = buildSeasonsFixture();
+    const demo = f.addUser('DEMO', 'Demo');
+    const org = f.addUser('ORGANIZER', 'Org');
+    for (let i = 0; i < 5; i++) {
+      await f.createSeason.execute({ ...season, actorId: demo.id });
+    }
+    await expect(f.createSeason.execute({ ...season, actorId: demo.id })).rejects.toMatchObject({
+      code: 'DEMO_SEASON_LIMIT',
+      category: 'CONFLICT',
+    });
+    for (let i = 0; i < 6; i++) await f.createSeason.execute({ ...season, actorId: org.id });
+    expect(f.seasons.items.size).toBe(11);
+  });
+
+  it('R36: the demo enrolls only fictitious participants and leaks no accounts', async () => {
+    const f = buildSeasonsFixture();
+    const demo = f.addUser('DEMO', 'Demo');
+    const { seasonId } = await f.createSeason.execute({ ...season, actorId: demo.id });
+    const { clanId } = await f.createClan.execute({
+      actorId: demo.id,
+      seasonId,
+      name: 'Fênix',
+      colorHex: '#ff0000',
+    });
+    const enroll = (participantEmail: string) =>
+      f.enrollMember.execute({ actorId: demo.id, seasonId, clanId, participantEmail });
+    const fictitious = (name: string, role: 'DEMO' | 'PARTICIPANT' = 'DEMO') => {
+      const user = f.addUser(role, name);
+      f.users.users.get(user.id)!.email = `${name}@demo.gamequest.invalid`;
+      return { id: user.id, email: `${name}@demo.gamequest.invalid` };
+    };
+
+    const hidden = [
+      'nobody@x.com',
+      'nobody@demo.gamequest.invalid',
+      f.addUser('PARTICIPANT', 'Real').email,
+      f.addUser('PARTICIPANT', 'Off', 'DEACTIVATED').email,
+      f.addUser('ORGANIZER', 'Org').email,
+      f.addUser('ADMIN', 'Root').email,
+      f.addUser('DEMO', 'OtherDemo').email, // DEMO fora do dominio reservado
+      fictitious('impostor', 'PARTICIPANT').email, // dominio reservado sem papel DEMO
+    ];
+    for (const email of hidden) {
+      await expect(enroll(email)).rejects.toMatchObject({
+        code: 'USER_NOT_FOUND',
+        message: 'No user registered with this e-mail',
+      });
+    }
+    await expect(enroll(demo.email)).rejects.toMatchObject({ code: 'USER_IS_DEMO' });
+
+    const lia = fictitious('lia');
+    expect((await enroll(` ${lia.email.toUpperCase()} `)).userId).toBe(lia.id);
+    await expect(enroll(lia.email)).rejects.toMatchObject({ code: 'ALREADY_ENROLLED' });
+  });
+
+  it('a real organizer cannot enroll a fictitious participant', async () => {
+    const f = buildSeasonsFixture();
+    const s = await seedDraftSeason(f);
+    await expect(
+      f.enrollMember.execute({
+        actorId: s.organizer.id,
+        seasonId: s.seasonId,
+        clanId: s.fenix,
+        participantEmail: f.addUser('DEMO', 'Lia').email,
+      }),
+    ).rejects.toMatchObject({ code: 'USER_IS_DEMO' });
+  });
+});
+
 describe('SeasonAccessService', () => {
   it('resolves ORGANIZER, PARTICIPANT, outsider and missing season', async () => {
     const f = buildSeasonsFixture();

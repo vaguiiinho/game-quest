@@ -10,7 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import { AdjustXpOutput, AdjustXpUseCase } from '../application/use-cases/adjust-xp.use-case';
 import {
@@ -52,6 +56,7 @@ export class ProgressionController {
     private readonly assignLeader: AssignWeeklyLeaderUseCase,
   ) {}
 
+  @AllowDemo()
   @Get('leaderboard')
   leaderboard(
     @CurrentUser() user: AuthenticatedUser,
@@ -69,6 +74,7 @@ export class ProgressionController {
     return this.getProgress.execute({ actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Get('ledger')
   ledger(
     @CurrentUser() user: AuthenticatedUser,
@@ -78,6 +84,7 @@ export class ProgressionController {
     return this.getLedger.execute({ actorId: user.userId, seasonId, ...query });
   }
 
+  @AllowDemo()
   @Post('xp-adjustments')
   @Roles('ORGANIZER')
   adjust(
@@ -98,6 +105,7 @@ export class ProgressionController {
     return this.grantToken.execute({ ...body, actorId: user.userId, seasonId });
   }
 
+  @AllowDemo()
   @Post('clans/:clanId/leader')
   @HttpCode(200)
   @Roles('ORGANIZER')

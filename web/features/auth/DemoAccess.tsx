@@ -24,7 +24,10 @@ export function DemoAccess() {
         <dd className="font-mono select-all">{DEMO_ACCOUNT.password}</dd>
       </dl>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-indigo-100/90">
-        <li>A conta demo só acessa o próprio perfil e o editor de avatar, com todos os itens liberados.</li>
+        <li>
+          Teste o painel do organizador com participantes fictícios: temporadas, clãs, missões, avaliações e XP. O editor de
+          avatar vem com todos os itens liberados.
+        </li>
         <li>
           Os dados da conta demo são apagados todo dia às {DEMO_RESET_TIME} e a conta volta ao estado inicial. Quem estiver
           conectado precisa entrar de novo.

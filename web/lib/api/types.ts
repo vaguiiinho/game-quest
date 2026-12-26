@@ -325,3 +325,11 @@ export const V1_4_ERROR_CODES = [
   'USER_IS_DEMO', // 422 enroll-member
 ] as const;
 export type V1_4ErrorCode = (typeof V1_4_ERROR_CODES)[number];
+
+/** Códigos novos da V1.5 (demo organizador, ADR 0010). `messages.ts` deve cobrir todos. */
+export const V1_5_ERROR_CODES = [
+  'DEMO_SEASON_LIMIT', // 409 create-season
+  'EMAIL_DOMAIN_RESERVED', // 422 register
+  'RATE_LIMITED', // 429 (código derivado no client): login/register e escritas da conta demo
+] as const;
+export type V1_5ErrorCode = (typeof V1_5_ERROR_CODES)[number];

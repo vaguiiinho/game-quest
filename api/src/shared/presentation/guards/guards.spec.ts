@@ -108,7 +108,18 @@ describe('RolesGuard (R25)', () => {
     expect(() => run('ADMIN', ['PARTICIPANT'])).toThrow(ForbiddenError);
   });
 
-  describe('DEMO deny-by-default (V1.4, ADR 0009)', () => {
+  describe('DEMO deny-by-default (ADR 0009/0010)', () => {
+    it('@AllowDemo + @Roles(ORGANIZER) => passes; without @AllowDemo still denied', () => {
+      expect(run('DEMO', ['ORGANIZER'], true)).toBe(true);
+      expect(() => run('DEMO', ['ORGANIZER'])).toThrow(
+        expect.objectContaining({ code: 'DEMO_ACCOUNT_RESTRICTED' }),
+      );
+    });
+    it('@AllowDemo + @Roles(ADMIN) => 403 FORBIDDEN_ROLE', () => {
+      expect(() => run('DEMO', ['ADMIN'], true)).toThrow(
+        expect.objectContaining({ code: 'FORBIDDEN_ROLE' }),
+      );
+    });
     it('without @AllowDemo => 403 DEMO_ACCOUNT_RESTRICTED, even without @Roles', () => {
       expect(() => run('DEMO')).toThrow(ForbiddenError);
       expect(() => run('DEMO')).toThrow(

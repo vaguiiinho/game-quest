@@ -4,6 +4,7 @@ import { AccountStatus } from '../../domain/account-status.vo';
 import { AssignableRole } from '../../domain/assignable-role.vo';
 import { Email } from '../../domain/email.vo';
 import { PasswordHash } from '../../domain/password-hash.vo';
+import type { DemoSandboxSeeder, SeedDemoSandboxInput } from '../ports/demo-sandbox-seeder.port';
 import { PersonName } from '../../domain/person-name.vo';
 import { DEFAULT_AVATAR_CONFIG, User } from '../../domain/user.entity';
 import { FakePasswordHasher } from '../../infrastructure/in-memory/fake-auth';
@@ -25,7 +26,14 @@ function setup() {
   const purger = new InMemoryDemoAccountPurger(users);
   const uow = new PassthroughUnitOfWork();
   const hasher = new FakePasswordHasher();
-  const reset = new ResetDemoAccountUseCase(users, purger, hasher, uow, clock);
+  const seeded: SeedDemoSandboxInput[] = [];
+  const seeder: DemoSandboxSeeder = {
+    execute: (input) => {
+      seeded.push(input);
+      return Promise.resolve({ seasonId: 's', participants: 8, pendingSubmissions: 4 });
+    },
+  };
+  const reset = new ResetDemoAccountUseCase(users, purger, seeder, hasher, uow, clock);
   const add = async (name: string, email: string, role: 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT') => {
     const user = User.create({
       name: PersonName.create(name),
@@ -39,7 +47,7 @@ function setup() {
     return user;
   };
   const input = { email: DEMO_EMAIL, password: 'Demo12345' };
-  return { users, purger, uow, reset, add, input };
+  return { users, purger, uow, reset, add, input, seeded };
 }
 
 describe('User.createDemo / changeRole (D1, D6, R31)', () => {
@@ -50,6 +58,24 @@ describe('User.createDemo / changeRole (D1, D6, R31)', () => {
       passwordHash: PasswordHash.create(HASH),
       now: clock.now(),
     });
+
+  it('createDemoParticipant: DEMO, ACTIVE, 0 XP, reserved domain only', () => {
+    const input = {
+      name: PersonName.create('Lia Aurora'),
+      passwordHash: PasswordHash.create(HASH),
+      now: clock.now(),
+    };
+    const user = User.createDemoParticipant({
+      ...input,
+      email: Email.create('lia@demo.gamequest.invalid'),
+    });
+    expect(user.role).toBe('DEMO');
+    expect(user.isActive()).toBe(true);
+    expect(user.historicalXp).toBe(0);
+    expect(() =>
+      User.createDemoParticipant({ ...input, email: Email.create('lia@x.com') }),
+    ).toThrow(expect.objectContaining({ code: 'INVALID_DEMO_PARTICIPANT_EMAIL' }));
+  });
 
   it('is ACTIVE, LEGEND, with default avatar', () => {
     const user = demo();
@@ -121,24 +147,45 @@ describe('ResetDemoAccountUseCase (R32, D7, D8)', () => {
   it('DEMO_RESET_UNSAFE when the demo acted on third-party data (nothing purged)', async () => {
     const s = setup();
     const first = await s.reset.execute(s.input);
-    s.purger.foreign = { ...s.purger.foreign, organizedSeasons: 1 };
+    s.purger.foreign = { ...s.purger.foreign, outsidersInDemoSeasons: 1 };
     const error = await s.reset.execute(s.input).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ConflictError);
-    expect(error).toMatchObject({ code: 'DEMO_RESET_UNSAFE', details: { organizedSeasons: 1 } });
+    expect(error).toMatchObject({
+      code: 'DEMO_RESET_UNSAFE',
+      details: { outsidersInDemoSeasons: 1 },
+    });
     expect(s.purger.purgedIds).toEqual([]);
     expect(s.users.items.has(first.userId)).toBe(true);
   });
 
-  it('DEMO_RESET_UNSAFE when the demo has ledger rows (ledger is never deleted)', async () => {
+  it('DEMO_RESET_UNSAFE when demo rows are inside third-party seasons', async () => {
     const s = setup();
     const first = await s.reset.execute(s.input);
-    s.purger.foreign = { ...s.purger.foreign, ledgerEntries: 2 };
+    s.purger.foreign = { ...s.purger.foreign, demoRowsInOtherSeasons: 2 };
     await expect(s.reset.execute(s.input)).rejects.toMatchObject({
       code: 'DEMO_RESET_UNSAFE',
-      details: { ledgerEntries: 2 },
+      details: { demoRowsInOtherSeasons: 2 },
     });
     expect(s.purger.purgedIds).toEqual([]);
     expect(s.users.items.has(first.userId)).toBe(true);
+  });
+
+  it('seeds the sandbox for the new account with a password that is not the public one', async () => {
+    const s = setup();
+    const out = await s.reset.execute(s.input);
+    expect(out.sandbox).toEqual({ seasonId: 's', participants: 8, pendingSubmissions: 4 });
+    expect(s.seeded).toHaveLength(1);
+    expect(s.seeded[0]!.organizerId).toBe(out.userId);
+    const demoHash = s.users.items.get(out.userId)!.passwordHash.value;
+    expect(s.seeded[0]!.participantPasswordHash).not.toBe(demoHash);
+  });
+
+  it('purges every DEMO user, even when the e-mail changed', async () => {
+    const s = setup();
+    const first = await s.reset.execute(s.input);
+    const second = await s.reset.execute({ ...s.input, email: 'outro@x.com' });
+    expect(second.action).toBe('CREATED');
+    expect(s.users.items.has(first.userId)).toBe(false);
   });
 
   it('invalid password => VALIDATION_ERROR before the transaction', async () => {

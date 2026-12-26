@@ -10,7 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../shared/application/ports/token-verifier.port';
-import { CurrentUser, Roles } from '../../../shared/presentation/decorators/auth.decorators';
+import {
+  AllowDemo,
+  CurrentUser,
+  Roles,
+} from '../../../shared/presentation/decorators/auth.decorators';
 import { SeasonScopeGuard } from '../../../shared/presentation/guards/season-scope.guard';
 import {
   ApproveSubmissionOutput,
@@ -55,6 +59,7 @@ export class ArbitrationController {
     private readonly listCards: ListMemberCardsUseCase,
   ) {}
 
+  @AllowDemo()
   @Get('seasons/:seasonId/submissions/pending')
   @Roles('ORGANIZER')
   @UseGuards(SeasonScopeGuard)
@@ -66,6 +71,7 @@ export class ArbitrationController {
     return this.listPending.execute({ actorId: user.userId, seasonId, ...query });
   }
 
+  @AllowDemo()
   @Post('submissions/:submissionId/approve')
   @HttpCode(200)
   @Roles('ORGANIZER')
@@ -77,6 +83,7 @@ export class ArbitrationController {
     return this.approve.execute({ ...body, actorId: user.userId, submissionId });
   }
 
+  @AllowDemo()
   @Post('submissions/:submissionId/reject')
   @HttpCode(200)
   @Roles('ORGANIZER')
@@ -88,6 +95,7 @@ export class ArbitrationController {
     return this.reject.execute({ ...body, actorId: user.userId, submissionId });
   }
 
+  @AllowDemo()
   @Post('seasons/:seasonId/cards')
   @Roles('ORGANIZER')
   @UseGuards(SeasonScopeGuard)
@@ -102,6 +110,7 @@ export class ArbitrationController {
       : this.issueRed.execute({ ...base, suspendedUntil: body.suspendedUntil ?? '' });
   }
 
+  @AllowDemo()
   @Get('seasons/:seasonId/cards')
   @UseGuards(SeasonScopeGuard)
   cards(

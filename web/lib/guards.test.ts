@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/api/reads';
-import { requireNotDemo, requirePlayerArea } from './guards';
+import { requirePlayerArea } from './guards';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -10,10 +10,10 @@ const as = (role: string) => vi.mocked(getMe).mockResolvedValue({ role } as neve
 
 describe('route guards', () => {
   beforeEach(() => vi.mocked(redirect).mockClear());
-  it('requirePlayerArea sends DEMO to /avatar and organizers to the panel', async () => {
+  it('requirePlayerArea sends DEMO and organizers to the panel', async () => {
     as('DEMO');
     await requirePlayerArea();
-    expect(redirect).toHaveBeenCalledWith('/avatar');
+    expect(redirect).toHaveBeenCalledWith('/organizer/seasons');
     vi.mocked(redirect).mockClear();
     as('ORGANIZER');
     await requirePlayerArea();
@@ -21,15 +21,6 @@ describe('route guards', () => {
     vi.mocked(redirect).mockClear();
     as('PARTICIPANT');
     await requirePlayerArea();
-    expect(redirect).not.toHaveBeenCalled();
-  });
-  it('requireNotDemo only blocks DEMO', async () => {
-    as('DEMO');
-    await requireNotDemo();
-    expect(redirect).toHaveBeenCalledWith('/avatar');
-    vi.mocked(redirect).mockClear();
-    as('ORGANIZER');
-    await requireNotDemo();
     expect(redirect).not.toHaveBeenCalled();
   });
 });

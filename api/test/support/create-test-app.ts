@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
 import { AuthThrottlerGuard } from '../../src/modules/identity/presentation/auth-throttler.guard';
 import { AppModule } from '../../src/app.module';
 import { ACCOUNT_ACCESS } from '../../src/shared/application/ports/account-access.port';
@@ -85,7 +86,7 @@ export type TestApp = {
 export type TestAppOptions = {
   /** `true` mantem o `SocketIoRealtimeNotifier`/gateway reais (testes de Socket.IO). */
   realRealtime?: boolean;
-  /** `true` mantem o `AuthThrottlerGuard` real (testes de rate limit). */
+  /** `true` mantem os rate limits reais, de auth e de escrita do demo (testes de rate limit). */
   realThrottler?: boolean;
 };
 
@@ -147,8 +148,14 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(logs)
     .overrideProvider(CLAN_QUEST_BONUS_REPOSITORY)
     .useValue(bonuses);
-  if (!options.realThrottler)
+  if (!options.realThrottler) {
     builder.overrideGuard(AuthThrottlerGuard).useValue({ canActivate: () => true });
+    // guard global (APP_GUARD) nao aceita overrideGuard: o contador e que nunca bloqueia
+    builder.overrideProvider(ThrottlerStorage).useValue({
+      increment: () =>
+        Promise.resolve({ totalHits: 1, timeToExpire: 60, isBlocked: false, timeToBlockExpire: 0 }),
+    });
+  }
 
   if (!options.realRealtime) builder.overrideProvider(REALTIME_NOTIFIER).useValue(notifier);
   const moduleRef = await builder.compile();

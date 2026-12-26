@@ -60,7 +60,7 @@ export function buildSeasonsFixture() {
     storage,
     uow,
     addUser,
-    createSeason: new CreateSeasonUseCase(seasons, users, clock),
+    createSeason: new CreateSeasonUseCase(seasons, users, clock, uow),
     updateSeason: new UpdateSeasonUseCase(seasons, scheduler),
     activateSeason: new ActivateSeasonUseCase(seasons, clans, members, scheduler, clock),
     closeSeason: new CloseSeasonUseCase(seasons, clans, results, highlights, scheduler, uow, clock),

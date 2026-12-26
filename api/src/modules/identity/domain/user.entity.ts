@@ -8,6 +8,7 @@ import type { UserRole } from '../../../shared/domain/roles';
 import { UniqueEntityId } from '../../../shared/domain/value-objects/unique-entity-id.vo';
 import { AccountStatus } from './account-status.vo';
 import type { AssignableRole } from './assignable-role.vo';
+import { isDemoSandboxEmail } from './demo-sandbox-email';
 import { Email } from './email.vo';
 import { PasswordHash } from './password-hash.vo';
 import { PersonName } from './person-name.vo';
@@ -135,6 +136,25 @@ export class User extends Entity<UserProps> {
       },
       UniqueEntityId.create(),
     );
+  }
+
+  /**
+   * V1.5 (R35, ADR 0010): participante ficticio do sandbox demo. Papel DEMO (mesmas protecoes),
+   * ACTIVE, sem XP, e-mail obrigatoriamente no dominio reservado.
+   */
+  static createDemoParticipant(input: {
+    name: PersonName;
+    email: Email;
+    passwordHash: PasswordHash;
+    now: Date;
+  }): User {
+    if (!isDemoSandboxEmail(input.email.value)) {
+      throw new ValidationError(
+        'Demo participants must use the reserved e-mail domain',
+        'INVALID_DEMO_PARTICIPANT_EMAIL',
+      );
+    }
+    return User.create({ ...input, role: 'DEMO', status: AccountStatus.active() });
   }
 
   static restore(id: UniqueEntityId, props: UserProps): User {

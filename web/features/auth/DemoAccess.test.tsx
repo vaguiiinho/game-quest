@@ -11,6 +11,11 @@ describe('DemoAccess', () => {
     expect(within(box).getByText(/apagados todo dia às 03:00/)).toBeInTheDocument();
   });
 
+  it('explains that the demo tries the organizer panel with fictitious participants', () => {
+    render(<DemoAccess />);
+    expect(screen.getByText(/painel do organizador com participantes fictícios/)).toBeInTheDocument();
+  });
+
   it('keeps credentials valid for the password policy (8-72 chars, letter and digit)', () => {
     const p = DEMO_ACCOUNT.password;
     expect(p.length).toBeGreaterThanOrEqual(8);

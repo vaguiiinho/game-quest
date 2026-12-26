@@ -1,7 +1,7 @@
 /**
  * Papel global do usuario (persistido). `ADMIN` (V1.1, ADR 0008) satisfaz `ORGANIZER` no RBAC
  * global, mas o escopo por temporada (R2) continua sendo `season.organizerId`.
- * `DEMO` (V1.4, ADR 0009) fica fora da hierarquia: so satisfaz a si mesmo.
+ * `DEMO` (V1.5, ADR 0010) tambem satisfaz `ORGANIZER`, sempre sujeito ao deny-by-default de `@AllowDemo()`.
  */
 export type UserRole = 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT' | 'DEMO';
 
@@ -9,13 +9,12 @@ export type UserRole = 'ADMIN' | 'ORGANIZER' | 'PARTICIPANT' | 'DEMO';
 export type SeasonRole = 'ORGANIZER' | 'PARTICIPANT';
 
 /**
- * Hierarquia de papel global (R25): `ADMIN` satisfaz `ORGANIZER`; `PARTICIPANT` so satisfaz
- * `PARTICIPANT`; nenhum outro papel satisfaz `PARTICIPANT`.
+ * Hierarquia de papel global (R25/R33): `ADMIN` e `DEMO` satisfazem `ORGANIZER`; `PARTICIPANT` so
+ * satisfaz `PARTICIPANT`; nenhum outro papel satisfaz `PARTICIPANT` nem `DEMO`.
  */
 export function roleSatisfies(actual: UserRole, required: UserRole): boolean {
   if (actual === required) return true;
-  if (actual === 'DEMO' || required === 'DEMO') return false;
-  return actual === 'ADMIN' && required === 'ORGANIZER';
+  return required === 'ORGANIZER' && (actual === 'ADMIN' || actual === 'DEMO');
 }
 
 /** Pode atuar como organizador no RBAC global (escopo por temporada continua em `organizerId`). */

@@ -4,7 +4,8 @@
 // - Contadores de XP: piso zero garantido por UPDATE GREATEST(...) + CHECK (migration).
 // - Unicidade condicional (ex.: "1 submissao ativa") via colunas-chave nulaveis com @unique
 //   (Postgres permite multiplos NULL). Ver docs/adr/0004-ledger-por-bucket-e-unicidade-condicional.md.
-// - Ledger (XpLedgerEntry) e append-only: nenhum codigo faz update/delete.
+// - Ledger (XpLedgerEntry) e append-only: nunca ha UPDATE; DELETE so no reset do sandbox demo, e o
+//   trigger so o aceita quando organizador, ator e usuario do lancamento sao DEMO (ADR 0010).
 
 generator client {
   provider     = "prisma-client"

@@ -13,11 +13,13 @@ type Props = {
   seasonId: string;
   clan?: { clanId: string; name: string; colorHex: string; crestUrl?: string | null };
   disabled?: boolean;
+  /** Conta demo não envia imagens (ADR 0010): sem campo de brasão. */
+  demo?: boolean;
 };
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
-export function ClanFormDialog({ seasonId, clan, disabled }: Props) {
+export function ClanFormDialog({ seasonId, clan, disabled, demo }: Props) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(clan?.name ?? '');
   const [color, setColor] = useState(clan?.colorHex ?? '#6366F1');
@@ -62,7 +64,9 @@ export function ClanFormDialog({ seasonId, clan, disabled }: Props) {
                 </div>
               )}
             </Field>
-            <CrestUploadField seasonId={seasonId} value={crest} onChange={(next) => setCrest(next)} onBusyChange={setUploading} serverError={crestError} />
+            {demo ? null : (
+              <CrestUploadField seasonId={seasonId} value={crest} onChange={(next) => setCrest(next)} onBusyChange={setUploading} serverError={crestError} />
+            )}
             {formError && !crestError ? <Alert>{formError}</Alert> : null}
             <div className="flex justify-end gap-2">
               <button type="button" className={btnGhost} onClick={() => setOpen(false)}>Cancelar</button>

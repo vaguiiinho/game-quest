@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { AuthThrottlerGuard } from '../src/modules/identity/presentation/auth-throttler.guard';
 import type { INestApplication } from '@nestjs/common';
@@ -8,6 +9,10 @@ import { RolloverWeekUseCase } from '../src/modules/progression/application/use-
 import { REALTIME_NOTIFIER } from '../src/shared/application/ports/realtime-notifier.port';
 import { OBJECT_STORAGE } from '../src/shared/application/ports/object-storage.port';
 import { PrismaService } from '../src/shared/infrastructure/prisma/prisma.service';
+import {
+  SEASON_JOB_SCHEDULER,
+  type SeasonJobScheduler,
+} from '../src/modules/seasons/application/ports/season-job-scheduler.port';
 import { configureApp } from '../src/shared/presentation/configure-app';
 import { FakeObjectStorage, RecordingRealtimeNotifier } from '../src/shared/testing';
 import { setupGame, type GameSetup } from './support/game-setup';
@@ -68,6 +73,21 @@ maybe('real Postgres + Redis (Prisma repositories, locks, BullMQ)', () => {
     const mine = schedulers.find((s) => s.key === `season-${g.seasonId}`);
     expect(mine).toMatchObject({ pattern: '0 0 * * 1', tz: 'America/Sao_Paulo' });
   });
+
+  it('the rollover job of a season that no longer exists drops its own scheduler (R41)', async () => {
+    const queue = app.get(BullMqRuntime).queue('weekly-rollover');
+    const seasonId = randomUUID();
+    await app.get<SeasonJobScheduler>(SEASON_JOB_SCHEDULER).scheduleWeeklyRollover(seasonId, 'UTC');
+    const job = await queue.add('weekly-rollover', { seasonId });
+    const deadline = Date.now() + 10_000;
+    while ((await job.getState()) !== 'completed' && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(await job.getState()).toBe('completed');
+    const keys = (await queue.getJobSchedulers()).map((s) => s.key);
+    expect(keys).not.toContain(`season-${seasonId}`);
+    expect(keys).toContain(`season-${g.seasonId}`);
+  }, 20_000);
 
   it('approves with bonus, clamps at zero, and keeps ledger == counters (CA3/CA4/CA7/CA9)', async () => {
     const quest = await g.newQuest({ baseXp: 200 });

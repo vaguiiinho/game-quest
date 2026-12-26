@@ -13,7 +13,7 @@ describe('roles', () => {
     expect(homeForRole('ADMIN')).toBe('/organizer/seasons');
     expect(homeForRole('ORGANIZER')).toBe('/organizer/seasons');
     expect(homeForRole('PARTICIPANT')).toBe('/seasons');
-    expect(homeForRole('DEMO')).toBe('/avatar');
+    expect(homeForRole('DEMO')).toBe('/organizer/seasons');
   });
   it('validates role values', () => {
     expect(isUserRole('ADMIN')).toBe(true);
@@ -23,7 +23,7 @@ describe('roles', () => {
   it('keeps DEMO outside the hierarchy', () => {
     expect(isDemo('DEMO')).toBe(true);
     expect(isDemo('ADMIN')).toBe(false);
-    expect(canOrganize('DEMO')).toBe(false);
+    expect(canOrganize('DEMO')).toBe(true);
     expect(isAdmin('DEMO')).toBe(false);
   });
 });

@@ -31,6 +31,10 @@ export class IdentityUserDirectory implements UserDirectory {
     return user ? toUserSummary(user) : null;
   }
 
+  async lockById(id: string): Promise<void> {
+    await this.users.findByIdForUpdate(UniqueEntityId.restore(id));
+  }
+
   async findByEmail(email: string): Promise<UserSummary | null> {
     let parsed: Email;
     try {
